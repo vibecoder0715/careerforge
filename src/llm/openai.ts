@@ -49,7 +49,7 @@ export async function resolveOpenAiModel(fetchImpl: typeof fetch, apiKey: string
   if (hit && !force && Date.now() - hit.at < MODEL_TTL_MS) return hit.model;
   if (maxWaitMs < 1500) return hit?.model ?? DEFAULT_OPENAI_MODEL;
   try {
-    const res = await fetchImpl(`${OPENAI_API}/models`, { headers: { authorization: `Bearer ${apiKey}` }, redirect: 'error', signal: AbortSignal.timeout(Math.min(6000, maxWaitMs)) });
+    const res = await fetchImpl(`${OPENAI_API}/models`, { headers: { authorization: `Bearer ${apiKey}` }, redirect: 'error', signal: AbortSignal.timeout(Math.floor(Math.min(6000, maxWaitMs))) });
     if (!res.ok) throw new Error(`ListModels HTTP ${res.status}`);
     const body = (await res.json()) as { data?: Array<{ id?: string }> };
     const available = (body.data ?? []).map((m) => String(m.id ?? '')).filter(Boolean);
@@ -106,7 +106,7 @@ export async function callOpenAiOnce(fetchImpl: typeof fetch, apiKey: string, mo
       redirect: 'error',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
       body: JSON.stringify(buildBody(model, call)),
-      signal: AbortSignal.timeout(call.timeoutMs),
+      signal: AbortSignal.timeout(Math.floor(call.timeoutMs)),
     });
     const latencyMs = Date.now() - started;
     if (!res.ok) {

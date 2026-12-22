@@ -17,7 +17,15 @@
       "wms_barcode_scanner",
       "desk_laptop"
     ],
-    "screenMountPropId": "desk_laptop"
+    "screenMountPropId": "desk_laptop",
+    "colorPalette": {
+      "primary": "#D97706",
+      "secondary": "#1E40AF",
+      "accent": "#DC2626",
+      "wallTint": "#FEF3C7",
+      "floorTint": "#CBD5E1",
+      "ambientTint": "#FDE68A"
+    }
   },
   "osProfile": {
     "skin": "windows",
@@ -105,7 +113,8 @@
           "intentKeyword": "hold",
           "reply": "Confirmed. File Dispatch_Hold_Order.md and update MFG-701 so plant QA has the audit trail."
         }
-      ]
+      ],
+      "badgeColor": "#059669"
     }
   ],
   "tasks": [

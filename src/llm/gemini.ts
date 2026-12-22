@@ -21,7 +21,7 @@ const PREFERENCES: Record<GeminiPurpose, string[]> = {
   fast: ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-helium', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-2.5-flash'],
   // Measured 2026-12-22 on the rubric prompt: 3.8-flash ~3.8 s and flash-latest ~2.5 s; 3.6-flash
   // ~11 s and 4-neon ~12.5 s; helium timed out (>15 s). The 16 s evaluator budget needs the fast ones.
-  eval: ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-helium', 'gemini-4-neon', 'gemini-2.5-flash'],
+  eval: ['gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-helium', 'gemini-4-neon', 'gemini-2.5-flash'],
 };
 // Auto-picked models that timed out are skipped for a while, so the next call (or the failover
 // partner) uses a fast model instead of losing its budget to the same slow one.
@@ -30,6 +30,7 @@ const slowModels = new Map<string, number>();
 const isSlow = (model: string) => (slowModels.get(model) ?? 0) > Date.now();
 const MODEL_TTL_MS = 30 * 60 * 1000;
 const modelCache = new Map<string, { model: string; at: number; source: 'listModels' | 'fallback' }>();
+const availableCache = new Map<string, { models: string[]; at: number }>();
 
 let fetchImpl: typeof fetch = (...args) => globalThis.fetch(...args);
 export function setFetchForTests(f: typeof fetch | null): void {
@@ -37,6 +38,7 @@ export function setFetchForTests(f: typeof fetch | null): void {
 }
 export function clearModelCache(): void {
   modelCache.clear();
+  availableCache.clear();
   thinkingRejected.clear();
   slowModels.clear();
   clearOpenAiModelCache();
@@ -52,26 +54,36 @@ setModelLookup((varName, provider) => {
 });
 
 function pickModel(available: string[], purpose: GeminiPurpose): string {
-  for (const pref of PREFERENCES[purpose]) if (available.includes(pref)) return pref;
-  const usable = available.filter((m) => /flash|helium|neon|carbon/.test(m) && !/tts|image|live|embed|audio|vision|preview-tts|translate/.test(m));
+  const healthy = available.filter((m) => !isSlow(m));
+  const pool = healthy.length ? healthy : available;
+  for (const pref of PREFERENCES[purpose]) if (pool.includes(pref)) return pref;
+  const usable = pool.filter((m) => /flash|helium|neon|carbon/.test(m) && !/tts|image|live|embed|audio|vision|preview-tts|translate/.test(m));
   return usable.find((m) => /flash-lite/.test(m)) ?? usable.find((m) => /flash/.test(m)) ?? usable[0] ?? DEFAULT_GEMINI_MODEL;
 }
 
 export async function resolveGeminiModel(apiKey: string, varName: string, purpose: GeminiPurpose, force = false, maxWaitMs = 6000): Promise<string> {
-  const cacheKey = `${canonicalVar(varName)}:${purpose}`;
+  const canonical = canonicalVar(varName);
+  const cacheKey = `${canonical}:${purpose}`;
   const hit = modelCache.get(cacheKey);
-  if (hit && !force && Date.now() - hit.at < MODEL_TTL_MS) return hit.model;
+  if (hit && !force && Date.now() - hit.at < MODEL_TTL_MS && !isSlow(hit.model)) return hit.model;
+  const availHit = availableCache.get(canonical);
+  if (!force && availHit && Date.now() - availHit.at < MODEL_TTL_MS) {
+    const picked = pickModel(availHit.models, purpose);
+    modelCache.set(cacheKey, { model: picked, at: availHit.at, source: 'listModels' });
+    return picked;
+  }
   // Not enough time left in this invocation for a ListModels round-trip: use the default now
   // (not cached), so a later call with more time can still pick the best model.
   if (maxWaitMs < MIN_ATTEMPT_MS) return hit?.model ?? DEFAULT_GEMINI_MODEL;
   try {
-    const res = await fetchImpl(`${GEMINI_API}/models?pageSize=1000`, { headers: { 'x-goog-api-key': apiKey }, signal: AbortSignal.timeout(Math.min(6000, maxWaitMs)) });
+    const res = await fetchImpl(`${GEMINI_API}/models?pageSize=1000`, { headers: { 'x-goog-api-key': apiKey }, signal: AbortSignal.timeout(Math.floor(Math.min(6000, maxWaitMs))) });
     if (!res.ok) throw new Error(`ListModels HTTP ${res.status}`);
     const body = (await res.json()) as { models?: Array<{ name?: string; supportedGenerationMethods?: string[] }> };
     const available = (body.models ?? [])
       .filter((m) => (m.supportedGenerationMethods ?? []).includes('generateContent'))
       .map((m) => String(m.name ?? '').replace(/^models\//, ''))
       .filter(Boolean);
+    if (available.length) availableCache.set(canonical, { models: available, at: Date.now() });
     const model = available.length ? pickModel(available, purpose) : DEFAULT_GEMINI_MODEL;
     modelCache.set(cacheKey, { model, at: Date.now(), source: available.length ? 'listModels' : 'fallback' });
     return model;
@@ -124,7 +136,7 @@ const MIN_ATTEMPT_MS = 1500;
 type Deadline = { at: number };
 const remaining = (d: Deadline) => d.at - Date.now();
 
-const FAILOVER_STATUSES = new Set<GeminiAttempt['status']>([429, 503, 'network', 'timeout', 'no_key', 'wrong_provider']);
+const FAILOVER_STATUSES = new Set<GeminiAttempt['status']>([429, 500, 502, 503, 504, 529, 'network', 'timeout', 'no_key', 'wrong_provider']);
 
 /** Ordered, de-duplicated key chain for one element: primary, its partner, then fallbacks. */
 export function llmChain(secretRef: string, fallbacks?: readonly unknown[]): string[] {
@@ -186,7 +198,7 @@ async function callOnce(apiKey: string, keyVar: string, model: string, req: Gemi
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(timeout),
+      signal: AbortSignal.timeout(Math.floor(timeout)),
     });
     const latencyMs = Date.now() - started;
     if (!res.ok) {
@@ -234,11 +246,14 @@ async function tryGemini(secret: ResolvedSecret, pinned: string | undefined, req
   const log = (a: GeminiAttempt) => attempts.push({ ...a, provider: 'gemini' });
   // ListModels may use at most a third of what is left, so the generation call keeps most of it.
   let model = pinned ?? (await resolveGeminiModel(secret.value, secret.resolvedVar, purpose, false, remaining(deadline) / 3));
-  if (!pinned && isSlow(model)) model = DEFAULT_GEMINI_MODEL;
+  if (!pinned && isSlow(model)) {
+    const availHit = availableCache.get(canonicalVar(secret.resolvedVar));
+    model = availHit?.models.length ? pickModel(availHit.models, purpose) : DEFAULT_GEMINI_MODEL;
+  }
   let { attempt, text } = await callOnce(secret.value, secret.resolvedVar, model, req, deadline);
   log(attempt);
   // A pinned model is the admin's choice and is never demoted.
-  if (attempt.status === 'timeout' && !pinned && model !== DEFAULT_GEMINI_MODEL) slowModels.set(model, Date.now() + SLOW_MODEL_TTL_MS);
+  if ((attempt.status === 'timeout' || attempt.status === 503 || attempt.status === 529) && !pinned && model !== DEFAULT_GEMINI_MODEL) slowModels.set(model, Date.now() + SLOW_MODEL_TTL_MS);
   if (attempt.status === 400 && attempt.thinkingRejected && req.thinkingLevel && supportsThinkingLevel(model)) {
     // This model does not accept thinkingConfig (or this level): remember it and retry once without.
     thinkingRejected.add(model);

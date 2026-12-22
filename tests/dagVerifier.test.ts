@@ -5,6 +5,9 @@ import { MemoryStore, setStore } from '../src/storage/store';
 import { verifyTaskDag, isMutableStateKey, OS_EMITTED_EVENTS } from '../src/verifier/dagVerifier';
 import { finalizeAndVerify } from '../src/verifier/finalizeAndVerify';
 import { SimulationCartridgeSchema } from '../src/types/cartridge';
+import { isWhitelistedEmbed, toEmbedUrl } from '../src/shared/osContract';
+import { configureOsProfile, wireInobCharacters } from '../src/mcp/actions';
+import { validateColorPalette } from '../src/shared/colorPalette';
 import { runLayer1, vfsBaseline } from '../src/shared/evaluation';
 import { scrubContextDeterministically } from '../src/privacy/piiScrubber';
 import { buildDemoWorkspace } from '../src/jira/demoSeeder';
@@ -206,5 +209,133 @@ describe('dagVerifier — 4-point task DAG checks', () => {
     expect(outsiderView.data?.feed.map((f) => f.title)).toContain('Public system event');
     expect(outsiderView.data?.feed.map((f) => f.title)).not.toContain('Secret HRX project build');
     expect(outsiderView.data?.latestVerification).toBeNull();
+  });
+
+  it('Gate 4 catches missing phone app, read-only VFS targets, and duplicate IDs across collections', () => {
+    const c = clone(loadTemplate('occ-02-biz-sales-hr'));
+    c.osProfile.enabledApps = c.osProfile.enabledApps.filter((a: string) => a !== 'phone');
+    c.osProfile.vfsFiles[0].editable = false;
+    c.osProfile.vfsFiles.push({ ...clone(c.osProfile.vfsFiles[0]) });
+    c.osProfile.seedEmails.push({ ...clone(c.osProfile.seedEmails[0]) });
+    c.osProfile.seedMiniJiraTickets.push({ ...clone(c.osProfile.seedMiniJiraTickets[0]) });
+    c.osProfile.phoneAlerts.push({ ...clone(c.osProfile.phoneAlerts[0]) });
+    c.inobCharacters.push({ ...clone(c.inobCharacters[0]) });
+    c.tasks.push({
+      id: 't_phone_check',
+      title: 'Ack phone alert',
+      dependsOn: [],
+      triggerEvent: 'phone:alert_acked',
+      completionPredicate: { stateKey: `phone:${c.osProfile.phoneAlerts[0].id}.acked`, operator: 'equals', expectedValue: true },
+      failureBranch: { condition: 'missed', nextState: 'retry_hint' },
+      successNextState: 'debrief_pass',
+      weight: 0,
+    });
+    const targetFile = c.osProfile.vfsFiles[0].path;
+    c.tasks[0].completionPredicate = { stateKey: `vfs:${targetFile}`, operator: 'exists', expectedValue: true };
+    const codes = verifyTaskDag(c).map((e) => e.code);
+    expect(codes).toEqual(
+      expect.arrayContaining([
+        'APP_NOT_ENABLED',
+        'READ_ONLY_VFS_TARGET',
+        'DUPLICATE_VFS_PATH',
+        'DUPLICATE_EMAIL_ID',
+        'DUPLICATE_TICKET_KEY',
+        'DUPLICATE_ALERT_ID',
+        'DUPLICATE_NPC_ID',
+      ]),
+    );
+  });
+
+  it('configureOsProfile catches duplicate OS items and allows profiles without mail enabled', async () => {
+    const scrub = await scrubContextDeterministically(buildDemoWorkspace(), { draftId: 'draft_os_dup' });
+    const { store } = await import('../src/storage/store');
+    await store().set(`draft:${scrub.draftId}`, { workflowIR: scrub.workflowIR, ownerAccountId: 'acct-os', source: 'demo', partial: {} });
+    const baseOs = {
+      skin: 'ubuntu',
+      hostname: 'soc-01',
+      enabledApps: ['terminal', 'docs'],
+      vfsFiles: [{ path: '/home/trainee/notes.md', mimeType: 'text/markdown', content: 'hi', editable: true }],
+      seedEmails: [{ id: 'e1', from: '[PERSON_1]', subject: 'Hi', body: 'Read this', unread: true }],
+      seedMiniJiraTickets: [{ key: 'ACME-1', summary: 'One', status: 'To Do', priority: 'Medium', description: 'Do it' }],
+      phoneAlerts: [],
+      presentationDeck: { enabled: false, title: 'None', fallbackSlides: [], requireCameraPreview: false, requireMicTranscript: false },
+    };
+    const ok = (await configureOsProfile({ draftId: scrub.draftId, osConfigJson: baseOs }, 'acct-os')) as { status: string };
+    expect(ok.status).toBe('STAGED');
+
+    const badOs = { ...baseOs, vfsFiles: [baseOs.vfsFiles[0], baseOs.vfsFiles[0]] };
+    const bad = (await configureOsProfile({ draftId: scrub.draftId, osConfigJson: badOs }, 'acct-os')) as { status: string; errors: Array<{ code: string }> };
+    expect(bad.status).toBe('FAILED');
+    expect(bad.errors.some((e) => e.code === 'DUPLICATE_VFS_PATH')).toBe(true);
+  });
+
+  it('isWhitelistedEmbed blocks userinfo/ports and toEmbedUrl normalizes Canva and Google Slides links', () => {
+    expect(isWhitelistedEmbed('https://user:pass@www.canva.com/design/DAG123/view')).toBe(false);
+    expect(isWhitelistedEmbed('https://www.canva.com:8443/design/DAG123/view')).toBe(false);
+    expect(toEmbedUrl('https://www.canva.com/design/DAG123/abc/view')).toBe('https://www.canva.com/design/DAG123/abc/view?embed');
+    expect(toEmbedUrl('https://www.canva.com/design/DAG123/abc/edit?utm=1')).toBe('https://www.canva.com/design/DAG123/abc/view?utm=1&embed');
+    expect(toEmbedUrl('https://docs.google.com/presentation/d/abc123/edit?usp=sharing')).toBe('https://docs.google.com/presentation/d/abc123/embed?usp=sharing');
+  });
+
+  it('compileFromIR prefers opts.leadRole over generic Jira field roles', async () => {
+    const scrub = await scrubContextDeterministically(buildDemoWorkspace(), { draftId: 'draft_lead_role' });
+    const ir = clone(scrub.workflowIR);
+    ir.stakeholders = ['[PERSON_1] (Reporter)', '[PERSON_2] (Project Lead)'];
+    const c = compileFromIR(ir, { domainPack: 'custom', skin: 'windows', leadRole: 'VP of Revenue' });
+    expect(c.inobCharacters[0]!.role).toBe('VP of Revenue');
+    expect(c.inobCharacters[0]!.aliasName).toContain('VP of Revenue');
+  });
+
+  it('enforces distinct vivid world.colorPalette and per-NPC badgeColor in Gate 2 and wireInobCharacters', async () => {
+    for (const id of TEMPLATE_IDS) {
+      const tpl = loadTemplate(id);
+      expect(SimulationCartridgeSchema.safeParse(tpl).success, `${id} schema`).toBe(true);
+      expect(validateColorPalette(tpl.world, tpl.inobCharacters), `${id} colors`).toEqual([]);
+    }
+    for (const sample of [salesSample, analystSample]) {
+      expect(SimulationCartridgeSchema.safeParse(sample).success, `${sample.id} schema`).toBe(true);
+      expect(validateColorPalette(sample.world, sample.inobCharacters), `${sample.id} colors`).toEqual([]);
+    }
+
+    const mono = clone(salesSample) as any;
+    mono.world.colorPalette = { primary: '#808080', secondary: '#111111', accent: '#FFFFFF', wallTint: '#EAEAEA', floorTint: '#DFDFDF' };
+    mono.inobCharacters[0].badgeColor = '#737373';
+    mono.inobCharacters[1].badgeColor = '#059669';
+    mono.inobCharacters[2].badgeColor = '#05976A';
+    const res = await finalizeAndVerify({ draftId: 'draft_mono', cartridge: mono }, { persist: false });
+    expect(res.status).toBe('FAILED');
+    if (res.status === 'FAILED') {
+      const codes = res.errors.map((e) => e.code);
+      expect(codes).toEqual(expect.arrayContaining(['MONOCHROME_COLOR', 'FLAT_ROOM_COLORS', 'DUPLICATE_NPC_COLOR']));
+    }
+
+    const indistinct = clone(analystSample) as any;
+    indistinct.world.colorPalette = { primary: '#2563EB', secondary: '#2664EC', accent: '#1D4ED8', wallTint: '#E0F2FE', floorTint: '#BAE6FD' };
+    const indRes = await finalizeAndVerify({ draftId: 'draft_indistinct', cartridge: indistinct }, { persist: false });
+    expect(indRes.status).toBe('FAILED');
+    if (indRes.status === 'FAILED') {
+      expect(indRes.errors.some((e) => e.code === 'INDISTINCT_PALETTE_COLORS')).toBe(true);
+    }
+
+    const scrub = await scrubContextDeterministically(buildDemoWorkspace(), { draftId: 'draft_npc_colors' });
+    const { store } = await import('../src/storage/store');
+    await store().set(`draft:${scrub.draftId}`, { workflowIR: scrub.workflowIR, ownerAccountId: 'acct-color', source: 'demo', partial: {} });
+    const baseNpc = clone(salesSample.inobCharacters[0]);
+    const wireGrey = (await wireInobCharacters({ draftId: scrub.draftId, charactersJson: [{ ...baseNpc, badgeColor: '#808080' }] }, 'acct-color')) as any;
+    expect(wireGrey.status).toBe('FAILED');
+    expect(wireGrey.errors.some((e: any) => e.code === 'MONOCHROME_COLOR')).toBe(true);
+
+    const wireDup = (await wireInobCharacters({
+      draftId: scrub.draftId,
+      charactersJson: [
+        { ...baseNpc, id: 'npc_1', badgeColor: '#059669' },
+        { ...baseNpc, id: 'npc_2', badgeColor: '#06976A' },
+      ],
+    }, 'acct-color')) as any;
+    expect(wireDup.status).toBe('FAILED');
+    expect(wireDup.errors.some((e: any) => e.code === 'DUPLICATE_NPC_COLOR')).toBe(true);
+
+    const tier1 = await getTier1Menu();
+    expect(tier1.estimatedTokens).toBeLessThanOrEqual(520);
   });
 });

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { HEX_COLOR_RE } from '../shared/colorPalette';
 
 // Canonical SimulationCartridge schema (INSTRUCTIONS.md §5.3). The cartridge is the only build
 // artifact an AI harness produces; the prebuilt Console Engine plays it.
@@ -105,10 +106,20 @@ export const OSProfileSchema = z.object({
   }),
 });
 
+export const WorldColorPaletteSchema = z.object({
+  primary: z.string().regex(HEX_COLOR_RE, 'Use vivid 6-digit hex color like #2563EB'),
+  secondary: z.string().regex(HEX_COLOR_RE, 'Use vivid 6-digit hex color like #059669'),
+  accent: z.string().regex(HEX_COLOR_RE, 'Use vivid 6-digit hex color like #EA580C'),
+  wallTint: z.string().regex(HEX_COLOR_RE, 'Use 6-digit hex room wall tint like #E0F2FE'),
+  floorTint: z.string().regex(HEX_COLOR_RE, 'Use 6-digit hex room floor tint like #BAE6FD'),
+  ambientTint: z.string().regex(HEX_COLOR_RE, 'Use 6-digit hex ambient tint like #DBEAFE').optional(),
+});
+
 export const InobCharacterSchema = z.object({
   id: z.string().min(1).max(60),
   aliasName: z.string().max(120),
   role: z.string().max(120),
+  badgeColor: z.string().regex(HEX_COLOR_RE, 'Use vivid 6-digit hex color like #2563EB'),
   glbModelId: z.string().max(80),
   anchorId: z.string().max(80),
   /** LLM key (gemini or openai). */
@@ -151,6 +162,7 @@ export const SimulationCartridgeSchema = z.object({
     activePropIds: z.array(z.string().max(80)).max(16),
     // finalize-and-verify fills a missing value with the first active prop that has a screen.
     screenMountPropId: z.string().max(80).default('meeting_screen'),
+    colorPalette: WorldColorPaletteSchema,
   }),
   osProfile: OSProfileSchema,
   inobCharacters: z.array(InobCharacterSchema).min(1).max(6),
@@ -177,6 +189,7 @@ export const SimulationCartridgeSchema = z.object({
 export type GherkinTask = z.infer<typeof GherkinTaskSchema>;
 export type OSProfile = z.infer<typeof OSProfileSchema>;
 export type InobCharacter = z.infer<typeof InobCharacterSchema>;
+export type WorldColorPalette = z.infer<typeof WorldColorPaletteSchema>;
 export type SimulationCartridge = z.infer<typeof SimulationCartridgeSchema>;
 export type DomainPack = (typeof DOMAIN_PACKS)[number];
 export type OsSkin = (typeof OS_SKINS)[number];

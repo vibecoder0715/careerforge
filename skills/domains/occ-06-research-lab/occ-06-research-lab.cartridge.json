@@ -18,7 +18,15 @@
       "micropipette_rack",
       "desk_laptop"
     ],
-    "screenMountPropId": "desk_laptop"
+    "screenMountPropId": "desk_laptop",
+    "colorPalette": {
+      "primary": "#0D9488",
+      "secondary": "#C026D3",
+      "accent": "#2563EB",
+      "wallTint": "#F0FDFA",
+      "floorTint": "#CCFBF1",
+      "ambientTint": "#E0F2FE"
+    }
   },
   "osProfile": {
     "skin": "ubuntu",
@@ -106,7 +114,8 @@
           "intentKeyword": "contamination",
           "reply": "Spot on. Flag Well A1 in Lab_Notebook_44.md and quarantine the master mix."
         }
-      ]
+      ],
+      "badgeColor": "#059669"
     }
   ],
   "tasks": [

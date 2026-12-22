@@ -3,6 +3,7 @@
 // registered in KVS (gen3d:registry). READY assets pass Gate 2 and stream to the browser through
 // the fetchGeneratedAsset resolver (base64 chunks -> blob), so no extra CSP egress is needed.
 
+import { randomBytes } from 'node:crypto';
 import { allSlots, getSlot, pinnedModel, resolveSecret } from '../vault/secretVault';
 import { scrubFreeText } from '../privacy/piiScrubber';
 import { redactSecrets } from '../shared/secretPatterns';
@@ -16,6 +17,13 @@ const MESHY = 'https://api.meshy.ai/openapi/v2/text-to-3d';
 // Meshy deletes task outputs 3 days after the task finishes; keep an hour of margin.
 const MESHY_OUTPUT_TTL_MS = 3 * 24 * 3_600_000 - 3_600_000;
 export const MAX_GLB_BYTES = 9 * 1024 * 1024;
+const GLB_CACHE_TTL_MS = 120_000;
+const MAX_GLB_CACHE_ENTRIES = 2;
+const glbChunkCache = new Map<string, { buf: Buffer; at: number }>();
+
+export function clearGlbChunkCacheForTests(): void {
+  glbChunkCache.clear();
+}
 
 async function saveRegistry(list: GeneratedAsset[]): Promise<GeneratedAsset[]> {
   const kept = list.slice(0, 40);
@@ -91,11 +99,13 @@ export async function generateRealistic3dAsset(input: { prompt: string; secretRe
   }
   const secret = await resolveSecret(secretRef);
   if (!secret) return { status: 'NOT_CONFIGURED', fix: `${secretRef} has no value. A Jira admin can add it in CareerForge Studio > Catalog & Vault. Keep using a bundled catalog stand-in meanwhile.` };
-  const prompt = `Realistic, photographic, game-ready ${category === 'character' ? 'human character, neutral A-pose' : 'workplace prop'}: ${scrubFreeText(String(input.prompt ?? '')).slice(0, 500)}`;
+  const cleanedPrompt = scrubFreeText(String(input.prompt ?? '')).trim();
+  if (cleanedPrompt.length < 3) return { status: 'INVALID_PROMPT', fix: 'Describe the 3D prop or character in at least 3 characters.' };
+  const prompt = `Realistic, photographic, game-ready ${category === 'character' ? 'human character, neutral A-pose' : 'workplace prop'}: ${cleanedPrompt.slice(0, 500)}`;
   const provider = slot.provider;
   try {
     const taskId = await createTask(provider, secret.value, prompt, await pinnedModel(secretRef));
-    const id = Math.random().toString(36).slice(2, 8);
+    const id = randomBytes(4).toString('hex');
     const asset: GeneratedAsset = { assetId: `gen_${id}`, glbModelId: `gen_${category}_${id}`, category, provider, secretRef, status: 'PENDING', taskId, promptAlias: prompt.slice(0, 160), createdAt: Date.now(), updatedAt: Date.now() };
     // Register the paid task before anything else can time out; generation takes minutes, so
     // list-realistic-glb-catalog refreshes it later instead of this invocation waiting (25 s limit).
@@ -173,17 +183,33 @@ export async function fetchGeneratedAssetChunk(glbModelId: string, chunk: number
   const expired = 'The provider has deleted this generated model (download links expire). Generate it again or use a bundled stand-in.';
   if (!isUsableGenerated(a)) return markFailed(a, expired);
   if (!isAllowedDownloadUrl(a.remoteUrl, a.provider)) return markFailed(a, 'Untrusted asset download host rejected.');
-  let res = await fetch(a.remoteUrl, { redirect: 'error', signal: AbortSignal.timeout(20000) });
-  if (res.status === 403 && a.provider === 'tripo') {
-    // Tripo returns short-lived signed links: ask the task for a fresh one and retry once.
-    await res.body?.cancel().catch(() => undefined);
-    const ref = a.secretRef && (await getSlot(a.secretRef))?.provider === 'tripo' ? a.secretRef : 'KEY_3D_TRIPO';
-    const secret = await resolveSecret(ref);
-    const fresh = secret ? await pollTask('tripo', secret.value, a.taskId, 4000).catch(() => null) : null;
-    if (fresh?.status === 'READY' && isAllowedDownloadUrl(fresh.url, 'tripo')) {
-      await patchRegistry(new Map([[a.glbModelId, { remoteUrl: fresh.url, updatedAt: Date.now(), ...(fresh.expiresAt ? { expiresAt: fresh.expiresAt } : {}) }]]));
-      res = await fetch(fresh.url!, { redirect: 'error', signal: AbortSignal.timeout(15000) });
+
+  const size = 3_000_000;
+  const serveBuffer = (buf: Buffer) => {
+    const chunks = Math.max(1, Math.ceil(buf.length / size));
+    const rawIdx = Number.isFinite(chunk) ? Math.floor(chunk) : 0;
+    const i = Math.max(0, Math.min(chunks - 1, rawIdx));
+    return { base64: buf.subarray(i * size, (i + 1) * size).toString('base64'), chunks };
+  };
+  const cached = glbChunkCache.get(glbModelId);
+  if (cached && Date.now() - cached.at < GLB_CACHE_TTL_MS) return serveBuffer(cached.buf);
+
+  let res: Response;
+  try {
+    res = await fetch(a.remoteUrl, { redirect: 'error', signal: AbortSignal.timeout(20000) });
+    if (res.status === 403 && a.provider === 'tripo') {
+      // Tripo returns short-lived signed links: ask the task for a fresh one and retry once.
+      await res.body?.cancel().catch(() => undefined);
+      const ref = a.secretRef && (await getSlot(a.secretRef))?.provider === 'tripo' ? a.secretRef : 'KEY_3D_TRIPO';
+      const secret = await resolveSecret(ref);
+      const fresh = secret ? await pollTask('tripo', secret.value, a.taskId, 4000).catch(() => null) : null;
+      if (fresh?.status === 'READY' && isAllowedDownloadUrl(fresh.url, 'tripo')) {
+        await patchRegistry(new Map([[a.glbModelId, { remoteUrl: fresh.url, updatedAt: Date.now(), ...(fresh.expiresAt ? { expiresAt: fresh.expiresAt } : {}) }]]));
+        res = await fetch(fresh.url!, { redirect: 'error', signal: AbortSignal.timeout(15000) });
+      }
     }
+  } catch (e) {
+    return { error: redactSecrets(`Download failed: ${(e as Error)?.message ?? e}`) };
   }
   if (res.status === 403 || res.status === 404 || res.status === 410) {
     await res.body?.cancel().catch(() => undefined);
@@ -196,12 +222,15 @@ export async function fetchGeneratedAssetChunk(glbModelId: string, chunk: number
     await res.body?.cancel().catch(() => undefined);
     return markFailed(a, tooLarge(declared), declared);
   }
-  const buf = await readCapped(res, MAX_GLB_BYTES);
+  let buf: Buffer | null;
+  try {
+    buf = await readCapped(res, MAX_GLB_BYTES);
+  } catch (e) {
+    return { error: redactSecrets(`Download failed: ${(e as Error)?.message ?? e}`) };
+  }
   if (!buf) return markFailed(a, tooLarge());
   if (a.sizeBytes !== buf.length) await patchRegistry(new Map([[a.glbModelId, { sizeBytes: buf.length }]]));
-  const size = 3_000_000;
-  const chunks = Math.max(1, Math.ceil(buf.length / size));
-  const rawIdx = Number.isFinite(chunk) ? Math.floor(chunk) : 0;
-  const i = Math.max(0, Math.min(chunks - 1, rawIdx));
-  return { base64: buf.subarray(i * size, (i + 1) * size).toString('base64'), chunks };
+  if (glbChunkCache.size >= MAX_GLB_CACHE_ENTRIES) glbChunkCache.delete(glbChunkCache.keys().next().value!);
+  glbChunkCache.set(glbModelId, { buf, at: Date.now() });
+  return serveBuffer(buf);
 }

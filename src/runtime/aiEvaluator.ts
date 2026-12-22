@@ -9,7 +9,7 @@ import type { SimulationCartridge } from '../types/cartridge';
 import { activityCap, runLayer1, vfsBaseline, type SessionEvent, type StateMap } from '../shared/evaluation';
 import { clampSentences, simplifySpokenText } from '../shared/inobCore';
 import { generateWithFailover, parseJsonReply } from '../llm/gemini';
-import { AliasEngine } from '../privacy/piiScrubber';
+import { AliasEngine, type PiiMap } from '../privacy/piiScrubber';
 import { newId, store } from '../storage/store';
 import type { Scorecard } from '../jira/debriefPoster';
 
@@ -21,6 +21,7 @@ export interface AttemptInput {
   dialogue?: Array<{ speaker: string; text: string }>;
   durationSec?: number;
   ownerAccountId?: string;
+  draftId?: string;
 }
 
 const STOP = new Set(['the', 'and', 'with', 'that', 'this', 'from', 'into', 'their', 'there', 'while', 'without', 'clear', 'clean', 'accurately', 'explicitly', 'correctly', 'trainee', 'mode', 'permissive', 'coach', 'praise', 'offer', 'rather', 'than', 'strict']);
@@ -58,6 +59,8 @@ export async function evaluateAttempt(input: AttemptInput): Promise<Scorecard> {
   const log = (Array.isArray(input.eventLog) ? input.eventLog : []).slice(-500);
   const l1 = runLayer1(c.tasks, input.stateMap ?? {}, log, vfsBaseline(c.osProfile.vfsFiles));
   const engine = new AliasEngine();
+  if (input.draftId) engine.seedFromPiiMap(await store().getSecret<PiiMap>(`pii-map:${input.draftId}`).catch(() => undefined));
+  engine.reserveFrom(JSON.stringify(c));
   const evidence = sanitizeEvidence(input, engine);
   const traineeTurns = (input.dialogue ?? []).filter((d) => d.speaker === 'trainee' && String(d.text ?? '').trim()).length;
   const transcriptWords = evidence.transcript.split(/\s+/).filter(Boolean).length;
@@ -129,7 +132,7 @@ export async function evaluateAttempt(input: AttemptInput): Promise<Scorecard> {
   const positional = llmComps.length === cfg.competencies.length;
   let mapped = 0;
 
-  const evidenceWords = new Set(words([evidence.vfs.join(' '), evidence.transcript, evidence.dialogue.join(' ')].join(' ')));
+  const evidenceWords = new Set(words([evidence.vfs.join(' '), evidence.replies.join(' '), evidence.transcript, evidence.dialogue.join(' ')].join(' ')));
   const competencies = cfg.competencies.map((k, i) => {
     const fromLlm = byName[i] ?? (positional && !used.has(llmComps[i]!) ? llmComps[i] : undefined);
     const llmScore = fromLlm ? parseScore(fromLlm.score) : null;

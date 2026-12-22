@@ -171,4 +171,32 @@ describe('scrubContextDeterministically — typed aliasing', () => {
     expect(out).toContain(northwind!);
     expect(out).not.toMatch(/Sarah|Northwind/);
   });
+
+  it('preserves trailing punctuation on URLs, catches new secret formats and Irish/Scottish/hyphenated surnames, and detects SSN/IC/card/MRN in Gate 3', () => {
+    const engine = new AliasEngine();
+    const text = [
+      'See https://crm.acme.internal/docs. Also check https://intranet.corp.local/app; thanks.',
+      'Owner: Sean O\'Connor, Buyer: Claire McDonald, Approver - Jean-Luc Picard.',
+      'Tokens: ATATT3xFfGF0123456789abcdefghij0123456789, tsk_abcdefghijklmnopqrstuvwx, msy_abcdefghijklmnopqrstuvwx, sk_' + 'A1b2C3d4'.repeat(6),
+    ].join('\n');
+    const out = engine.scrub(text);
+    expect(out).toContain('[HOST_1].');
+    expect(out).toContain('[HOST_2];');
+    expect(out).not.toMatch(/O'Connor|McDonald|Jean-Luc|Picard|ATATT3x|tsk_|msy_|A1b2C3d4/);
+    expect(out).toMatch(/\[SECRET_1\].*\[SECRET_2\].*\[SECRET_3\].*\[SECRET_4\]/);
+
+    const leaks = scanForPii(
+      JSON.stringify({
+        ssn: '123-45-6789',
+        ic: '900101-01-1234',
+        card: '4111-1111-1111-1111',
+        mrn: 'MRN-00482913',
+        tok: 'tsk_abcdefghijklmnopqrstuvwx',
+      }),
+      undefined,
+    );
+    expect(leaks.map((l) => `${l.path}:${l.type}`)).toEqual(
+      expect.arrayContaining(['ssn:ID', 'ic:ID', 'card:ID', 'mrn:MRN', 'tok:SECRET']),
+    );
+  });
 });

@@ -50,10 +50,13 @@ modules:
         4. Call `list-secret-var-names` to get variable names per element (AI, voice, 3D);
            NEVER ask for or output raw API keys. Reference secrets ONLY by `secretRef`.
         5. Stage the OS with `configure-os-profile` (it returns the valid trigger events
-           and state keys) and colleagues with `wire-inob-characters`. ALWAYS finish by
-           calling `finalize-and-verify`. If it returns grouped errors, fix ALL listed
-           paths in ONE pass and resubmit.
-        6. Keep your final chat response to 4-6 concise sentences: Done status, OS skin,
+           and state keys) and colleagues with `wire-inob-characters`.
+        6. ALWAYS set `world.colorPalette` (`primary`, `secondary`, `accent`, `wallTint`, `floorTint`)
+           using distinct vivid non-greyscale hex colors and a unique vivid `badgeColor` per NPC
+           in `inobCharacters` (no monochrome or grey; Gate 2 rejects flat palettes).
+        7. ALWAYS finish by calling `finalize-and-verify`. If it returns grouped errors,
+           fix ALL listed paths in ONE pass and resubmit.
+        8. Keep your final chat response to 4-6 concise sentences: Done status, OS skin,
            Gherkin workflow summary, token savings %, and next steps.
       conversationStarters:
         - Build a Day-1 remote internship simulation from this Jira project

@@ -9,7 +9,15 @@
   "world": {
     "roomGlbId": "sales_floor_v1",
     "activePropIds": ["desk_laptop", "office_phone", "boardroom_projector", "brochure_stand", "deal_bell", "contract_folder"],
-    "screenMountPropId": "boardroom_projector"
+    "screenMountPropId": "boardroom_projector",
+    "colorPalette": {
+      "primary": "#059669",
+      "secondary": "#4F46E5",
+      "accent": "#D97706",
+      "wallTint": "#ECFDF5",
+      "floorTint": "#FDE68A",
+      "ambientTint": "#D1FAE5"
+    }
   },
   "osProfile": {
     "skin": "macos",
@@ -78,6 +86,7 @@
       "id": "npc_sales_director",
       "aliasName": "[PERSON_1] — Sales Director",
       "role": "Sales Director",
+      "badgeColor": "#059669",
       "glbModelId": "char_boss_01",
       "anchorId": "presentation_screen",
       "secretRef": "KEY_NPC_FAST",
@@ -98,6 +107,7 @@
       "id": "npc_bakery_owner",
       "aliasName": "[PERSON_2] — [CLIENT_A] Owner",
       "role": "Walk-in customer",
+      "badgeColor": "#D97706",
       "glbModelId": "char_customer_01",
       "anchorId": "reception",
       "secretRef": "KEY_NPC_FAST",
@@ -116,6 +126,7 @@
       "id": "npc_sales_teammate",
       "aliasName": "[PERSON_6] — Sales Teammate",
       "role": "Sales Teammate",
+      "badgeColor": "#4F46E5",
       "glbModelId": "char_sales_01",
       "anchorId": "sales_desk",
       "secretRef": "KEY_NPC_FAST",

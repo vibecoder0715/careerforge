@@ -42,6 +42,10 @@ export function runCommand(store: SimStore, cwd: string, input: string, history:
   const redirect = args.findIndex((a) => a === '>' || a === '>>');
   const target = redirect >= 0 ? args[redirect + 1] : undefined;
   const mode = redirect >= 0 ? args[redirect] : undefined;
+  if (redirect >= 0 && !target) {
+    err(`syntax error near unexpected token '${mode}'`);
+    return { out, exit: 2, cwd };
+  }
   if (redirect >= 0) args = args.slice(0, redirect);
 
   const writeOut = (text: string): number => {
@@ -124,13 +128,23 @@ export function runCommand(store: SimStore, cwd: string, input: string, history:
     case 'head':
     case 'tail': {
       const nIdx = args.indexOf('-n');
-      const n = nIdx >= 0 ? Number(args[nIdx + 1]) || 10 : 10;
+      let n = 10;
+      if (nIdx >= 0) {
+        const rawN = args[nIdx + 1];
+        const parsed = Number(rawN);
+        if (rawN === undefined || !Number.isInteger(parsed) || parsed < 0) {
+          err(`${cmd}: invalid number of lines: '${rawN ?? ''}'`);
+          return { out, exit: 2, cwd };
+        }
+        n = parsed;
+      }
       const file = args.filter((_a, i) => nIdx < 0 || (i !== nIdx && i !== nIdx + 1))[0];
       const f = file ? readable(file) : undefined;
       if (!f) {
         err(`${cmd}: ${file ?? ''}: No such file`);
         return { out, exit: 1, cwd };
       }
+      if (n === 0) return { out, exit: writeOut(''), cwd };
       const lines = f.content.split('\n');
       return { out, exit: writeOut((cmd === 'head' ? lines.slice(0, n) : lines.slice(-n)).join('\n')), cwd };
     }
@@ -211,7 +225,8 @@ export function TerminalApp({ store, cartridge }: AppProps) {
   const [hIdx, setHIdx] = useState(-1);
   const scroller = useRef<HTMLDivElement>(null);
   const inputEl = useRef<HTMLInputElement>(null);
-  const prompt = skin === 'windows' ? `PS C:${cwd.replace(/\//g, '\\')}>` : `trainee@${cartridge.osProfile.hostname}:${cwd.replace(store.home, '~')}$`;
+  const bashCwd = cwd === store.home ? '~' : cwd.startsWith(store.home + '/') ? '~' + cwd.slice(store.home.length) : cwd;
+  const prompt = skin === 'windows' ? `PS C:${cwd.replace(/\//g, '\\')}>` : `trainee@${cartridge.osProfile.hostname}:${bashCwd}$`;
 
   // scrollIntoView / plain focus() would also scroll the overflow-hidden desktop root off screen.
   useEffect(() => {

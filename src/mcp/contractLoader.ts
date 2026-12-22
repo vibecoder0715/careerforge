@@ -52,12 +52,12 @@ export async function getTier1Menu() {
   const secrets = await listSecretVarNames();
   const menu = {
     tier: 1,
-    envelope: 'schemaVersion "2.0"; id; title<=80; targetAudience company_intern|company_onboarding|university|secondary_school; domainPack; sourceJiraProject; sourceIssueKeys[]; world{roomGlbId,activePropIds[],screenMountPropId=a screen prop in activePropIds}; osProfile; inobCharacters[1-6]; tasks[2-12]; evaluatorConfig{secretRef,fallbackSecretRefs?,gradingMode,passingScore,competencies[3-5]{name,weight,rubricCriteria}}; buildSummaryReport<=900',
+    envelope: 'schemaVersion "2.0"; id; title<=80; targetAudience company_intern|company_onboarding|university|secondary_school; domainPack; sourceJiraProject; sourceIssueKeys[]; world{roomGlbId,activePropIds[],screenMountPropId,colorPalette{primary,secondary,accent,wallTint,floorTint}}; osProfile; inobCharacters[1-6]{badgeColor}; tasks[2-12]; evaluatorConfig{secretRef,fallbackSecretRefs?,gradingMode,passingScore,competencies[3-5]{name,weight,rubricCriteria}}; buildSummaryReport<=900',
     gherkin: 'task{id,title,gherkin{given,when,then},triggerEvent,completionPredicate{stateKey,operator,expectedValue},dependsOn[],failureBranch{condition,nextState},successNextState,weight}. Whole-number weights sum 100 (tasks; competencies); >=1 root, >=1 debrief_pass, no cycles. Keep [PERSON_1]-style aliases.',
     secrets: `varName only. ${secretLine(secrets.availableKeys, 'llm')}; ${secretLine(secrets.availableKeys, 'tts')}; ${secretLine(secrets.availableKeys, 'glb')}. NPC=KEY_NPC_FAST eval=KEY_EVALUATOR`,
     modules: 'intake-router(full schema) os-windows os-macos os-ubuntu inob-wiring realistic-3d',
     domains: [...DOMAIN_INDEX.map((d) => `${d.id}: ${d.label}${d.grading === 'SUPPORTIVE_PERMISSIVE' ? ' (supportive)' : ''}`), 'custom: no template'],
-    next: 'Missing role/skin/3 tasks/colleague? Ask 2-3 questions. Then fetch-tier2-skill-contract with ONLY needed ids.',
+    next: 'Ask 2-3 Qs if missing role/skin/3 tasks/colleague. Require vivid non-grey colorPalette+badgeColor. Fetch ONLY needed Tier-2 ids.',
   };
   // Many custom keys would push the menu past its budget: point to list-secret-var-names instead.
   if (estimateTokens(JSON.stringify(menu).length) > TIER1_TOKEN_BUDGET) {

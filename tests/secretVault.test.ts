@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MemoryStore, setStore } from '../src/storage/store';
-import { canonicalVar, deleteVaultSecret, failoverPartner, listSecretVarNames, resetKeypoolCacheForTests, resolveSecret, saveVaultSecret } from '../src/vault/secretVault';
+import { canonicalVar, deleteVaultSecret, failoverPartner, listSecretVarNames, MAX_CUSTOM_SLOTS, pinnedModel, resetKeypoolCacheForTests, resolveSecret, saveVaultSecret } from '../src/vault/secretVault';
 import { clearModelCache, generateWithFailover, getCachedModel, setFetchForTests, DEFAULT_GEMINI_MODEL } from '../src/llm/gemini';
 import { checkAssetIntegrity } from '../src/verifier/finalizeAndVerify';
 import { redactSecrets } from '../src/shared/secretPatterns';
 import { finalizeReply, scriptedFallbackReply } from '../src/shared/inobCore';
-import { isAllowedDownloadUrl } from '../src/mcp/assetGen3d';
+import { clearGlbChunkCacheForTests, fetchGeneratedAssetChunk, generateRealistic3dAsset, isAllowedDownloadUrl } from '../src/mcp/assetGen3d';
+import { store } from '../src/storage/store';
 import { ownedBy, UNKNOWN_ACCOUNT } from '../src/identity';
 
 // Fake test keys only. They follow the real formats so the leak detectors are exercised.
@@ -205,5 +206,106 @@ describe('Security guards — 3D download host allowlist & fail-closed ownership
     expect(ownedBy({}, 'acct-1')).toBe(false);
     expect(ownedBy(null, 'acct-1')).toBe(false);
     expect(ownedBy({ ownerAccountId: UNKNOWN_ACCOUNT }, UNKNOWN_ACCOUNT)).toBe(false);
+  });
+});
+
+describe('Iteration 5 regressions — LLM 5xx failover, Vault provider reset/cap, 3D cache & validation', () => {
+  it('fails over on HTTP 500/502/504/529 and demotes timed-out models on subsequent calls', async () => {
+    for (const status of [500, 502, 504, 529]) {
+      clearModelCache();
+      const calls: Call[] = [];
+      setFetchForTests(mockGemini((key) => (key === FAKE_KEY_1 ? status : 200), calls));
+      const res = await generateWithFailover({ secretRef: 'KEY_NPC_FAST', prompt: 'ping' });
+      expect(res.ok && res.failedOver && res.keyVar === 'KEY_2').toBe(true);
+    }
+    clearModelCache();
+    const seenModels: string[] = [];
+    setFetchForTests((async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/models?')) {
+        return new Response(
+          JSON.stringify({
+            models: [
+              { name: 'models/gemini-3.6-flash', supportedGenerationMethods: ['generateContent'] },
+              { name: 'models/gemini-3.8-flash', supportedGenerationMethods: ['generateContent'] },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
+      const m = /models\/([^:]+):generateContent/.exec(url)?.[1] ?? '';
+      seenModels.push(m);
+      if (m === 'gemini-3.6-flash') {
+        const err = new Error('timed out');
+        err.name = 'TimeoutError';
+        throw err;
+      }
+      void init;
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] }), { status: 200 });
+    }) as typeof fetch);
+    const r1 = await generateWithFailover({ secretRef: 'KEY_1', prompt: 'p1', timeoutMs: 2000 });
+    expect(r1).toMatchObject({ ok: true, keyVar: 'KEY_2', model: 'gemini-3.8-flash' });
+    await saveVaultSecret({ varName: 'KEY_GEMINI_EXTRA', value: FAKE_BYOK, provider: 'gemini' });
+    const r2 = await generateWithFailover({ secretRef: 'KEY_GEMINI_EXTRA', prompt: 'p2', timeoutMs: 2000 });
+    expect(r2).toMatchObject({ ok: true, model: 'gemini-3.8-flash' });
+    expect(seenModels).toEqual(['gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-3.8-flash']);
+  });
+
+  it('clears stale pinned model on custom provider switch and enforces MAX_CUSTOM_SLOTS', async () => {
+    await saveVaultSecret({ varName: 'KEY_CUSTOM_A', value: 'sk-proj-fakeopenaikey1234567890', provider: 'openai', model: 'gpt-6-luna' });
+    expect(await pinnedModel('KEY_CUSTOM_A')).toBe('gpt-6-luna');
+    await saveVaultSecret({ varName: 'KEY_CUSTOM_A', value: 'AIzaSyFAKEbyokKEY000000000000000000000', provider: 'gemini' });
+    expect(await pinnedModel('KEY_CUSTOM_A')).toBeUndefined();
+
+    for (let i = 1; i < MAX_CUSTOM_SLOTS; i++) {
+      await saveVaultSecret({ varName: `KEY_EXTRA_${i}`, value: 'AIzaSyFAKEbyokKEY000000000000000000000', provider: 'gemini' });
+    }
+    await expect(saveVaultSecret({ varName: 'KEY_OVER_LIMIT', value: 'AIzaSyFAKEbyokKEY000000000000000000000', provider: 'gemini' })).rejects.toThrow(/limit/);
+  });
+
+  it('rejects empty 3D prompts, caches fetched GLB across chunks, and catches download network errors', async () => {
+    clearGlbChunkCacheForTests();
+    await saveVaultSecret({ varName: 'KEY_3D_TRIPO', value: 'tsk_fake_tripo_key_1234567890' });
+    const bad = await generateRealistic3dAsset({ prompt: '  ', secretRef: 'KEY_3D_TRIPO', category: 'prop' });
+    expect(bad.status).toBe('INVALID_PROMPT');
+
+    const glbBytes = Buffer.alloc(3_100_000, 0x41);
+    await store().set('gen3d:registry', [
+      {
+        assetId: 'gen_1',
+        glbModelId: 'gen_prop_cached',
+        category: 'prop',
+        provider: 'tripo',
+        secretRef: 'KEY_3D_TRIPO',
+        status: 'READY',
+        taskId: 't_1',
+        promptAlias: 'desk',
+        remoteUrl: 'https://cdn.tripo3d.ai/models/test.glb',
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      },
+    ]);
+    let downloads = 0;
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async () => {
+      downloads++;
+      return new Response(glbBytes, { status: 200, headers: { 'content-length': String(glbBytes.length) } });
+    }) as typeof fetch;
+    try {
+      const c0 = await fetchGeneratedAssetChunk('gen_prop_cached', 0);
+      const c1 = await fetchGeneratedAssetChunk('gen_prop_cached', 1);
+      expect('base64' in c0 && c0.chunks === 2).toBe(true);
+      expect('base64' in c1 && c1.chunks === 2).toBe(true);
+      expect(downloads).toBe(1);
+
+      clearGlbChunkCacheForTests();
+      globalThis.fetch = (async () => {
+        throw new Error('ECONNRESET');
+      }) as typeof fetch;
+      const errRes = await fetchGeneratedAssetChunk('gen_prop_cached', 0);
+      expect('error' in errRes && errRes.error).toContain('Download failed');
+    } finally {
+      globalThis.fetch = realFetch;
+    }
   });
 });

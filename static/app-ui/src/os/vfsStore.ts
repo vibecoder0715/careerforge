@@ -197,12 +197,14 @@ export class SimStore {
 
   // ── INOB colleagues ────────────────────────────────────────────────────────────────────────
   recordDialogue(npcId: string, userText: string, reply: string, mood: Mood, source?: string) {
+    const prevMood = this.state.npcMoods[npcId];
     const turns: DialogueTurn[] = [
       { speaker: 'trainee', npcId, text: userText, ts: now() },
       { speaker: 'npc', npcId, text: reply, ts: now(), source },
     ];
     this.set({ dialogue: [...this.state.dialogue, ...turns].slice(-60), npcMoods: { ...this.state.npcMoods, [npcId]: mood } });
     this.emit('inob:dialogue_turn', `inob:${npcId}.mood`, mood, { npcId });
+    if (prevMood !== mood) this.emit(`inob:mood_shift:${npcId}`, `inob:${npcId}.mood`, mood, { npcId, from: prevMood, to: mood });
   }
   npcSpeaks(npcId: string, text: string, source = 'trigger') {
     this.set({ dialogue: [...this.state.dialogue, { speaker: 'npc' as const, npcId, text, ts: now(), source }].slice(-60) });

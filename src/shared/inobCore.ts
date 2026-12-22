@@ -282,12 +282,18 @@ export function splitSentences(text: string): string[] {
 
 // ── Plain speech (CareerSim simplifySpokenText, lean subset) ────────────────────────────────────
 const PLAIN_SPEECH: ReadonlyArray<[RegExp, string]> = [
-  [/\bleverage(d|s|ing)?\b/gi, 'use'], [/\butilize(d|s|ing)?\b/gi, 'use'], [/\butilization\b/gi, 'use'],
-  [/\bsynergy\b/gi, 'teamwork'], [/\bfacilitate(d|s|ing)?\b/gi, 'help with'], [/\bapproximately\b/gi, 'about'],
+  [/\bleveraged\b/gi, 'used'], [/\bleverages\b/gi, 'uses'], [/\bleveraging\b/gi, 'using'], [/\bleverage\b/gi, 'use'],
+  [/\butilized\b/gi, 'used'], [/\butilizes\b/gi, 'uses'], [/\butilizing\b/gi, 'using'], [/\butilize\b/gi, 'use'],
+  [/\butilization\b/gi, 'use'],
+  [/\bsynergy\b/gi, 'teamwork'],
+  [/\bfacilitated\b/gi, 'helped with'], [/\bfacilitates\b/gi, 'helps with'], [/\bfacilitating\b/gi, 'helping with'], [/\bfacilitate\b/gi, 'help with'],
+  [/\bapproximately\b/gi, 'about'],
   [/\bsubsequently\b/gi, 'then'], [/\bfurthermore\b/gi, 'also'], [/\bmoreover\b/gi, 'plus'],
   [/\badditionally\b/gi, 'also'], [/\bconsequently\b/gi, 'so'], [/\bnevertheless\b/gi, 'still'],
   [/\btherefore\b/gi, 'so'], [/\bregarding\b/gi, 'about'], [/\bcommence\b/gi, 'start'], [/\binitiate\b/gi, 'start'],
-  [/\bendeavou?r\b/gi, 'try'], [/\bstreamline(d|s|ing)?\b/gi, 'simplify'], [/\bcircle back\b/gi, 'follow up'],
+  [/\bendeavou?r\b/gi, 'try'],
+  [/\bstreamlined\b/gi, 'simplified'], [/\bstreamlines\b/gi, 'simplifies'], [/\bstreamlining\b/gi, 'simplifying'], [/\bstreamline\b/gi, 'simplify'],
+  [/\bcircle back\b/gi, 'follow up'],
 ];
 export function simplifySpokenText(text: string): string {
   let out = String(text ?? '')

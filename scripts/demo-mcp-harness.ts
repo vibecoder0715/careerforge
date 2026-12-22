@@ -67,6 +67,7 @@ async function main() {
     id: 'npc_supervisor',
     aliasName: `${alias} — Supervisor`,
     role: 'Supervisor',
+    badgeColor: '#2563EB',
     glbModelId: 'char_manager_01',
     anchorId,
     secretRef: 'KEY_NPC_FAST',

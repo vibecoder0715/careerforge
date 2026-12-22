@@ -1,6 +1,7 @@
-import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Component, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Play, ArrowLeft, Clock, Eye, User as UserIcon, Volume2, VolumeX, Flag, Monitor, MessageSquare, Send, Mic, MicOff, X, CheckCircle2, Circle, ChevronDown, ChevronUp, BellRing, Sparkles } from 'lucide-react';
 import { toDisplaySpans } from '@shared/inobCore';
+import { contrastText, paletteForDomain } from '@shared/colorPalette';
 import { call, inForge } from '../api';
 import type { CartridgeIndexEntry, InobCharacter, OsAppId, Scorecard, SimulationCartridge, WorkspaceState } from '../types';
 import { Banner, Spans } from '../components/ui';
@@ -76,21 +77,38 @@ export function SimulationStage({ state, refresh, requested, onConsumed, default
               <div className="empty-state">{g.empty}</div>
             ) : (
               <div className="stack">
-                {g.items.map((c) => (
-                  <div key={c.id} className="row-card launcher-row">
-                    <div style={{ minWidth: 0 }}>
-                      <strong>{c.title}</strong>
-                      <p>
-                        {c.domainPack} · {c.skin} · {c.roomGlbId.replace(/_v\d+$/, '').replace(/_/g, ' ')}
-                        {c.sourceIssueKeys.length ? ` · from ${c.sourceIssueKeys.slice(0, 3).join(', ')}${c.sourceIssueKeys.length > 3 ? '…' : ''}` : ''}
-                        {c.gradingMode === 'SUPPORTIVE_PERMISSIVE' ? ' · supportive coaching' : ''}
-                      </p>
+                {g.items.map((c) => {
+                  const pal = c.colorPalette ?? paletteForDomain(c.domainPack, c.id);
+                  return (
+                    <div key={c.id} className="row-card launcher-row" style={{ borderLeft: `5px solid ${pal.primary}` }}>
+                      <div style={{ minWidth: 0 }}>
+                        <div className="launcher-title-row">
+                          <strong>{c.title}</strong>
+                          <span className="palette-dots" aria-hidden="true">
+                            <span style={{ background: pal.primary }} />
+                            <span style={{ background: pal.secondary }} />
+                            <span style={{ background: pal.accent }} />
+                          </span>
+                        </div>
+                        <p>
+                          <span className="domain-pill" style={{ background: `${pal.secondary}22`, borderColor: pal.secondary, color: pal.secondary }}>{c.domainPack}</span>{' '}
+                          · {c.skin} · {c.roomGlbId.replace(/_v\d+$/, '').replace(/_/g, ' ')}
+                          {c.sourceIssueKeys.length ? ` · from ${c.sourceIssueKeys.slice(0, 3).join(', ')}${c.sourceIssueKeys.length > 3 ? '…' : ''}` : ''}
+                          {c.gradingMode === 'SUPPORTIVE_PERMISSIVE' ? ' · supportive coaching' : ''}
+                        </p>
+                      </div>
+                      <button
+                        className="btn-clay launcher-play"
+                        onClick={() => open(c.id)}
+                        disabled={!!loading}
+                        id={`play-${g.id}-${c.id}`}
+                        style={{ backgroundColor: pal.primary, borderColor: pal.primary, color: contrastText(pal.primary) }}
+                      >
+                        <Play size={15} /> {loading === c.id ? 'Opening…' : 'Play'}
+                      </button>
                     </div>
-                    <button className="btn-clay" onClick={() => open(c.id)} disabled={!!loading} id={`play-${g.id}-${c.id}`}>
-                      <Play size={15} /> {loading === c.id ? 'Opening…' : 'Play'}
-                    </button>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </section>
@@ -105,19 +123,35 @@ function PlaySession({ cartridge, defaultIssueKey, onExit }: { cartridge: Simula
   const store = useMemo(() => new SimStore(cartridge), [cartridge, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
   const adapter = useMemo(() => new InobAdapter(store, cartridge), [store, cartridge]);
   const [scorecard, setScorecard] = useState<Scorecard | null>(null);
+  const [sessionWarn, setSessionWarn] = useState(false);
   const session = useRef<Promise<string | null>>(Promise.resolve(null));
 
   useEffect(() => {
+    let active = true;
+    setSessionWarn(false);
     // Bind triggers before the first OS event so a sim:started trigger is not missed.
     adapter.start();
     store.start();
-    // Opens the server play session that evaluateAttempt grades (one per attempt).
-    session.current = inForge
-      ? call<{ sessionId?: string } | boolean>('logPlayerEvent', { cartridgeId: cartridge.id })
+    // Opens the server play session that evaluateAttempt grades (retries once on transient failure).
+    const startSession = async (): Promise<string | null> => {
+      if (!inForge) return null;
+      const attemptOnce = () =>
+        call<{ sessionId?: string } | boolean>('logPlayerEvent', { cartridgeId: cartridge.id })
           .then((r) => (r && typeof r === 'object' && typeof r.sessionId === 'string' ? r.sessionId : null))
-          .catch(() => null)
-      : Promise.resolve(null);
-    return () => adapter.stop();
+          .catch(() => null);
+      const first = await attemptOnce();
+      if (first || !active) return first;
+      await new Promise((r) => setTimeout(r, 1500));
+      if (!active) return null;
+      const second = await attemptOnce();
+      if (!second && active) setSessionWarn(true);
+      return second;
+    };
+    session.current = startSession();
+    return () => {
+      active = false;
+      adapter.stop();
+    };
   }, [store, adapter, cartridge.id]);
 
   // Once scored, colleagues stop talking and pending replies are dropped.
@@ -127,7 +161,7 @@ function PlaySession({ cartridge, defaultIssueKey, onExit }: { cartridge: Simula
 
   return (
     <StageErrorBoundary onExit={onExit}>
-      <PlayStage key={attempt} cartridge={cartridge} store={store} adapter={adapter} onExit={onExit} onScored={setScorecard} paused={!!scorecard} session={session} />
+      <PlayStage key={attempt} cartridge={cartridge} store={store} adapter={adapter} onExit={onExit} onScored={setScorecard} paused={!!scorecard} session={session} sessionWarn={sessionWarn} />
       {scorecard && (
         <ScorecardModal
           scorecard={scorecard}
@@ -177,9 +211,10 @@ interface StageProps {
   paused: boolean;
   /** Server play session for this attempt (from logPlayerEvent); evaluateAttempt needs it. */
   session: { current: Promise<string | null> };
+  sessionWarn: boolean;
 }
 
-function PlayStage({ cartridge, store, adapter, onExit, onScored, paused, session }: StageProps) {
+function PlayStage({ cartridge, store, adapter, onExit, onScored, paused, session, sessionWarn }: StageProps) {
   const [viewMode, setViewMode] = useState<'first' | 'third'>('third');
   const [osOpen, setOsOpen] = useState(false);
   // The desktop stays mounted once opened so unsaved edits, terminal history and the camera survive leaving it.
@@ -206,6 +241,7 @@ function PlayStage({ cartridge, store, adapter, onExit, onScored, paused, sessio
   const l1 = useTaskProgress(store, cartridge);
   const task = currentTask(cartridge, l1);
   const subtitleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const waveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -217,25 +253,31 @@ function PlayStage({ cartridge, store, adapter, onExit, onScored, paused, sessio
     if (muted) stopSpeaking();
   }, [adapter, muted]);
 
-  useEffect(
-    () =>
-      adapter.on((e) => {
-        if (e.type === 'speech_start') setSpeaking(e.npcId);
-        else if (e.type === 'speech_end') {
-          setSpeaking((s) => (s === e.npcId ? null : s));
-          if (subtitleTimer.current) clearTimeout(subtitleTimer.current);
-          subtitleTimer.current = setTimeout(() => setSubtitle(null), 2200);
-        } else if (e.type === 'subtitle') {
-          if (subtitleTimer.current) clearTimeout(subtitleTimer.current);
-          setSubtitle({ npcId: e.npcId, display: e.display });
-        } else if (e.type === 'thinking') setThinking((t) => (e.active ? e.npcId : t === e.npcId ? null : t));
-        else if (e.type === 'ai_tag') {
-          setActions((a) => ({ ...a, [e.npcId]: { action: e.action, nonce: (a[e.npcId]?.nonce ?? 0) + 1 } }));
-          if (e.action === 'wave') setTimeout(() => setActions((a) => (a[e.npcId]?.action === 'wave' ? { ...a, [e.npcId]: { action: 'idle', nonce: a[e.npcId]!.nonce + 1 } } : a)), 2400);
+  useEffect(() => {
+    const unbind = adapter.on((e) => {
+      if (e.type === 'speech_start') setSpeaking(e.npcId);
+      else if (e.type === 'speech_end') {
+        setSpeaking((s) => (s === e.npcId ? null : s));
+        if (subtitleTimer.current) clearTimeout(subtitleTimer.current);
+        subtitleTimer.current = setTimeout(() => setSubtitle(null), 2200);
+      } else if (e.type === 'subtitle') {
+        if (subtitleTimer.current) clearTimeout(subtitleTimer.current);
+        setSubtitle({ npcId: e.npcId, display: e.display });
+      } else if (e.type === 'thinking') setThinking((t) => (e.active ? e.npcId : t === e.npcId ? null : t));
+      else if (e.type === 'ai_tag') {
+        setActions((a) => ({ ...a, [e.npcId]: { action: e.action, nonce: (a[e.npcId]?.nonce ?? 0) + 1 } }));
+        if (e.action === 'wave') {
+          if (waveTimer.current) clearTimeout(waveTimer.current);
+          waveTimer.current = setTimeout(() => setActions((a) => (a[e.npcId]?.action === 'wave' ? { ...a, [e.npcId]: { action: 'idle', nonce: a[e.npcId]!.nonce + 1 } } : a)), 2400);
         }
-      }),
-    [adapter],
-  );
+      }
+    });
+    return () => {
+      unbind();
+      if (subtitleTimer.current) clearTimeout(subtitleTimer.current);
+      if (waveTimer.current) clearTimeout(waveTimer.current);
+    };
+  }, [adapter]);
 
   const npcVisuals = useMemo(() => {
     const out: Record<string, NpcVisual> = {};
@@ -243,12 +285,26 @@ function PlayStage({ cartridge, store, adapter, onExit, onScored, paused, sessio
     return out;
   }, [cartridge, moods, speaking, actions]);
 
+  const palette = useMemo(() => cartridge.world.colorPalette ?? paletteForDomain(cartridge.domainPack, cartridge.id), [cartridge]);
+  const screenPalette = useMemo(() => ({ primary: palette.primary, secondary: palette.secondary, accent: palette.accent }), [palette]);
+  const stageVars = useMemo(
+    () =>
+      ({
+        '--sim-primary': palette.primary,
+        '--sim-secondary': palette.secondary,
+        '--sim-accent': palette.accent,
+        '--sim-primary-fg': contrastText(palette.primary),
+        '--sim-accent-fg': contrastText(palette.accent),
+      }) as CSSProperties,
+    [palette],
+  );
+
   const unread = mail.filter((m) => m.folder === 'inbox' && m.unread).length;
   const screen: ScreenContent = useMemo(() => {
-    if (slide) return { kind: 'slide', deckTitle: slide.title, heading: slide.heading, bullets: slide.bullets, index: slide.index, total: slide.total };
-    if (osOpen) return { kind: 'desktop', skin: cartridge.osProfile.skin, title: activeTitle, lines: [`${unread} unread email${unread === 1 ? '' : 's'}`, task ? `Now: ${task.title}` : 'All tasks complete', `${l1.passedTasks.length} of ${cartridge.tasks.length} tasks done`] };
-    return { kind: 'idle', label: cartridge.osProfile.presentationDeck.enabled ? cartridge.osProfile.presentationDeck.title : cartridge.title };
-  }, [slide, osOpen, activeTitle, unread, task?.id, l1.passedTasks.length, cartridge]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (slide) return { kind: 'slide', deckTitle: slide.title, heading: slide.heading, bullets: slide.bullets, index: slide.index, total: slide.total, palette: screenPalette };
+    if (osOpen) return { kind: 'desktop', skin: cartridge.osProfile.skin, title: activeTitle, lines: [`${unread} unread email${unread === 1 ? '' : 's'}`, task ? `Now: ${task.title}` : 'All tasks complete', `${l1.passedTasks.length} of ${cartridge.tasks.length} tasks done`], palette: screenPalette };
+    return { kind: 'idle', label: cartridge.osProfile.presentationDeck.enabled ? cartridge.osProfile.presentationDeck.title : cartridge.title, palette: screenPalette };
+  }, [slide, osOpen, activeTitle, unread, task?.id, l1.passedTasks.length, cartridge, screenPalette]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const openOs = useCallback((app?: OsAppId, arg?: string) => {
     setOsOpen(true);
@@ -329,7 +385,7 @@ function PlayStage({ cartridge, store, adapter, onExit, onScored, paused, sessio
   const subNpc = subtitle ? cartridge.inobCharacters.find((n) => n.id === subtitle.npcId) : undefined;
 
   return (
-    <div className="sim-fullscreen" role="application" aria-label={`Simulation: ${cartridge.title}`}>
+    <div className="sim-fullscreen" role="application" aria-label={`Simulation: ${cartridge.title}`} style={stageVars}>
       <ThreeOfficeStage
         cartridge={cartridge}
         viewMode={viewMode}
@@ -410,6 +466,11 @@ function PlayStage({ cartridge, store, adapter, onExit, onScored, paused, sessio
         </div>
       </div>
 
+      {sessionWarn && !endError && (
+        <div className="hud-warning" role="status">
+          Could not register this shift with Jira. Leave and reopen the simulation before ending your shift so it can be scored.
+        </div>
+      )}
       {status.state === 'partial' && status.missing.length > 0 && (
         <div className="hud-warning" role="status">
           Some 3D models could not load ({status.missing.slice(0, 3).join(', ')}). Every task still works.
@@ -427,13 +488,13 @@ function PlayStage({ cartridge, store, adapter, onExit, onScored, paused, sessio
       {!osOpen && !chatNpc && !ending && (proxNpc || prox.workstation) && (
         <div className="hud-prompt" aria-live="polite">
           {proxNpc && (
-            <button onClick={() => talkTo(proxNpc.id)}>
-              <kbd>T</kbd> Talk to {npcName(proxNpc)}
+            <button onClick={() => talkTo(proxNpc.id)} style={{ borderColor: proxNpc.badgeColor ?? palette.secondary }}>
+              <kbd style={{ background: proxNpc.badgeColor ?? palette.secondary, color: contrastText(proxNpc.badgeColor ?? palette.secondary) }}>T</kbd> Talk to {npcName(proxNpc)}
             </button>
           )}
           {prox.workstation && (
-            <button onClick={() => openOs()}>
-              <kbd>F</kbd> Use the workstation
+            <button onClick={() => openOs()} style={{ borderColor: palette.primary }}>
+              <kbd style={{ background: palette.primary, color: contrastText(palette.primary) }}>F</kbd> Use the workstation
             </button>
           )}
         </div>
@@ -442,7 +503,7 @@ function PlayStage({ cartridge, store, adapter, onExit, onScored, paused, sessio
 
       {subtitle && subNpc && !chatNpc && (
         <div className="hud-subtitle" aria-live="polite">
-          <strong>{npcName(subNpc)}:</strong> <Spans spans={subtitle.display} />
+          <strong style={{ color: subNpc.badgeColor ?? palette.accent }}>{npcName(subNpc)}:</strong> <Spans spans={subtitle.display} />
         </div>
       )}
 
@@ -557,11 +618,16 @@ function ChatPanel({ cartridge, store, adapter, npcId, thinking, speaking, taskT
   }
 
   const mood = moods[npcId] ?? npc.initialMood;
+  const npcBadge = npc.badgeColor ?? '#2563EB';
+  const badgeFg = contrastText(npcBadge);
   return (
-    <aside className="chat-panel" role="dialog" aria-label={`Conversation with ${npcName(npc)}`}>
+    <aside className="chat-panel" role="dialog" aria-label={`Conversation with ${npcName(npc)}`} style={{ borderTop: `4px solid ${npcBadge}` }}>
       <header className="chat-head">
         <div style={{ minWidth: 0 }}>
-          <strong>{npcName(npc)}</strong>
+          <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+            <span style={{ width: 10, height: 10, borderRadius: '50%', background: npcBadge, display: 'inline-block', flexShrink: 0 }} />
+            {npcName(npc)}
+          </strong>
           <div className="chat-role">
             {npc.role} · <span className={`mood-dot mood-${mood}`} /> {mood}
             {speaking && <span className="chat-speaking"> · speaking</span>}
@@ -578,7 +644,7 @@ function ChatPanel({ cartridge, store, adapter, npcId, thinking, speaking, taskT
           </p>
         )}
         {turns.map((t, i) => (
-          <div key={i} className={`chat-msg ${t.speaker}`}>
+          <div key={i} className={`chat-msg ${t.speaker}`} style={t.speaker === 'trainee' ? { background: npcBadge, color: badgeFg } : undefined}>
             {t.speaker === 'npc' ? <Spans spans={toDisplaySpans(t.text)} /> : t.text}
             {t.speaker === 'npc' && t.source === 'scripted' && <span className="chat-src" title="Scripted reply (offline or no AI key)"> · scripted</span>}
             {t.speaker === 'npc' && t.source === 'trigger' && <span className="chat-src"> <Sparkles size={10} /></span>}

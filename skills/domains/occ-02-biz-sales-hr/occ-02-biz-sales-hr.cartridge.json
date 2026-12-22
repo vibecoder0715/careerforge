@@ -17,7 +17,15 @@
       "conference_phone",
       "whiteboard"
     ],
-    "screenMountPropId": "boardroom_projector"
+    "screenMountPropId": "boardroom_projector",
+    "colorPalette": {
+      "primary": "#059669",
+      "secondary": "#4F46E5",
+      "accent": "#D97706",
+      "wallTint": "#ECFDF5",
+      "floorTint": "#FDE68A",
+      "ambientTint": "#D1FAE5"
+    }
   },
   "osProfile": {
     "skin": "macos",
@@ -121,7 +129,8 @@
           "intentKeyword": "roi",
           "reply": "Those ROI numbers look solid—walk me through the rollout timeline."
         }
-      ]
+      ],
+      "badgeColor": "#059669"
     }
   ],
   "tasks": [

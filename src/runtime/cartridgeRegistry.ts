@@ -1,6 +1,7 @@
 import salesSample from '../samples/sample-sales-cartridge.json';
 import analystSample from '../samples/sample-analyst-cartridge.json';
 import { SimulationCartridgeSchema, type SimulationCartridge } from '../types/cartridge';
+import { ensureCartridgeColors } from '../shared/colorPalette';
 import { DOMAIN_INDEX, domainTemplate } from '../mcp/contractLoader';
 import { store } from '../storage/store';
 import type { CartridgeIndexEntry } from '../verifier/finalizeAndVerify';
@@ -17,6 +18,7 @@ function entryFor(c: SimulationCartridge, origin: CartridgeIndexEntry['origin'])
     domainPack: c.domainPack,
     skin: c.osProfile.skin,
     roomGlbId: c.world.roomGlbId,
+    colorPalette: { primary: c.world.colorPalette.primary, secondary: c.world.colorPalette.secondary, accent: c.world.colorPalette.accent },
     gradingMode: c.evaluatorConfig.gradingMode,
     sourceIssueKeys: c.sourceIssueKeys,
     draftId: '',
@@ -71,5 +73,5 @@ export async function getCartridge(id: string): Promise<SimulationCartridge | nu
   if (!/^[A-Za-z0-9_.\-]{1,80}$/.test(safe)) return null;
   const stored = await store().get<SimulationCartridge>(`cartridge:${safe}`);
   // z.object strips unknown keys, so the stored access fields (origin, ownerAccountId, ...) never reach the UI.
-  return stored ? SimulationCartridgeSchema.parse(stored) : null;
+  return stored ? SimulationCartridgeSchema.parse(ensureCartridgeColors(stored)) : null;
 }

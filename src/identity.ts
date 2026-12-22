@@ -12,6 +12,19 @@ export function callerFromContext(context: unknown): string | undefined {
   return typeof id === 'string' && id.trim() ? id.trim() : undefined;
 }
 
+/** The Jira cloudId from a Forge platform context or installContext ARI, or undefined. */
+export function cloudIdFromContext(context: unknown): string | undefined {
+  const c = context as { cloudId?: unknown; installContext?: unknown; principal?: { cloudId?: unknown } } | null | undefined;
+  for (const candidate of [c?.cloudId, c?.principal?.cloudId]) {
+    if (typeof candidate === 'string' && candidate.trim()) return candidate.trim();
+  }
+  if (typeof c?.installContext === 'string') {
+    const m = /ari:cloud:jira::site\/([A-Za-z0-9-]+)/.exec(c.installContext);
+    if (m?.[1]) return m[1];
+  }
+  return undefined;
+}
+
 /** The trusted platform accountId, or UNKNOWN_ACCOUNT (callers fail closed on unknown). */
 export async function accountIdFrom(trustedAccountId?: string): Promise<string> {
   return typeof trustedAccountId === 'string' && trustedAccountId.trim() && trustedAccountId !== UNKNOWN_ACCOUNT ? trustedAccountId.trim() : UNKNOWN_ACCOUNT;

@@ -83,6 +83,7 @@ export const BUILT_IN_SLOTS: SecretSlot[] = [
 
 const FAILOVER_PAIRS: Record<string, string> = { KEY_1: 'KEY_2', KEY_2: 'KEY_1' };
 export const VAR_NAME_RE = /^[A-Z][A-Z0-9_]{2,40}$/;
+export const MAX_CUSTOM_SLOTS = 30;
 
 interface VaultMeta {
   custom: SecretSlot[];
@@ -241,15 +242,19 @@ export async function saveVaultSecret(input: { varName: string; value: string; p
     throw new Error(`${varName} is a built-in ${existing.provider} variable. Add a new variable name for a ${knownProvider} key.`);
   }
   if (existing && !existing.builtIn && knownProvider && existing.provider !== knownProvider) {
-    // Re-saving a custom variable with an explicit provider corrects it (secretRef checks are provider-bound).
+    // Re-saving a custom variable with an explicit provider corrects it and drops any stale model from the old vendor.
     const meta = await readMeta();
     meta.custom = meta.custom.map((c) => (c.varName === varName ? { ...c, provider: knownProvider } : c));
+    if (meta.models) delete meta.models[varName];
     await store().set('vault:meta', meta);
   }
   if (!existing) {
     const provider = knownProvider ?? 'custom';
     const traits = (input.traits ?? []).map((t) => String(t).trim().toLowerCase().replace(/[^a-z0-9_]/g, '_')).filter(Boolean).slice(0, 8);
     const meta = await readMeta();
+    if (meta.custom.length >= MAX_CUSTOM_SLOTS) {
+      throw new Error(`Vault custom variable limit (${MAX_CUSTOM_SLOTS}) reached. Remove an unused custom variable first.`);
+    }
     meta.custom.push({ varName, provider, traits: traits.length ? traits : ['custom'], builtIn: false });
     await store().set('vault:meta', meta);
   }

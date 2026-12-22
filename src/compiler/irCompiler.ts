@@ -7,6 +7,7 @@ import type { GherkinTask, OsSkin, SimulationCartridge } from '../types/cartridg
 import type { WorkflowIR, WorkflowStep } from '../privacy/piiScrubber';
 import { DOMAIN_INDEX, domainTemplate } from '../mcp/contractLoader';
 import { isWhitelistedEmbed } from '../shared/osContract';
+import { isChromatic, NPC_BADGE_SWATCHES, paletteForDomain } from '../shared/colorPalette';
 
 export interface CompileOptions {
   domainPack: string;
@@ -83,7 +84,9 @@ export function compileFromIR(ir: WorkflowIR, opts: CompileOptions): SimulationC
   const steps = selectSteps(ir);
   if (steps.length < 2) throw new Error('Need at least 2 Jira issues (stories/tasks) in the Workflow IR to compile a simulation.');
   const people = personAliases(ir);
-  const lead = people.find((p) => !/^(Assignee|Commenter|Mentioned)$/.test(p.role)) ?? people[0] ?? { alias: '[PERSON_1]', role: clip(opts.leadRole?.replace(/[^\p{L}\p{N} &/-]/gu, '').trim() || 'Team Lead', 40) };
+  const GENERIC_ROLES = /^(Assignee|Reporter|Commenter|Mentioned|Project Lead)$/i;
+  const customLeadRole = clip(opts.leadRole?.replace(/[^\p{L}\p{N} &/-]/gu, '').trim() || '', 40);
+  const lead = people.find((p) => !GENERIC_ROLES.test(p.role)) ?? { alias: people[0]?.alias ?? '[PERSON_1]', role: customLeadRole || 'Team Lead' };
   const role = clip(opts.roleTitle?.trim() || ir.extractedRoleHint || 'New hire', 40);
   const keys = steps.map((s) => s.issueKey);
   const briefPath = `${home}/brief/Workflow_Brief.md`;
@@ -150,7 +153,15 @@ export function compileFromIR(ir: WorkflowIR, opts: CompileOptions): SimulationC
 
   const npcGlb = tpl?.inobCharacters[0]?.glbModelId ?? 'char_manager_01';
   const npcAnchor = tpl?.inobCharacters[0]?.anchorId ?? 'meeting_room';
-  const world = tpl?.world ?? { roomGlbId: 'product_studio_v1', activePropIds: ['dual_monitor_desk', 'desk_laptop', 'boardroom_projector', 'planning_board', 'office_phone'], screenMountPropId: 'boardroom_projector' };
+  const world = tpl?.world ?? {
+    roomGlbId: 'product_studio_v1',
+    activePropIds: ['dual_monitor_desk', 'desk_laptop', 'boardroom_projector', 'planning_board', 'office_phone'],
+    screenMountPropId: 'boardroom_projector',
+    colorPalette: paletteForDomain(domain?.id ?? 'custom', ir.sourceProjectKey),
+  };
+  const resolvedPalette = world.colorPalette ?? paletteForDomain(domain?.id ?? 'custom', ir.sourceProjectKey);
+  const rawBadge = tpl?.inobCharacters[0]?.badgeColor ?? resolvedPalette.accent;
+  const npcBadge = isChromatic(rawBadge) ? rawBadge : NPC_BADGE_SWATCHES[0];
   const screenFallback = world.activePropIds.includes('boardroom_projector') ? 'boardroom_projector' : world.screenMountPropId;
   const enabledApps = Array.from(new Set([...(tpl?.osProfile.enabledApps ?? []), 'mail', 'explorer', 'docs', 'mini_jira', 'phone', ...(withPitch ? (['presenter'] as const) : [])]));
   const stepLines = steps.map((s) => `${s.issueKey} ${clip(s.summary, 70)}`).join('; ');
@@ -172,7 +183,7 @@ export function compileFromIR(ir: WorkflowIR, opts: CompileOptions): SimulationC
     domainPack: (domain?.id ?? 'custom') as SimulationCartridge['domainPack'],
     sourceJiraProject: ir.sourceProjectKey,
     sourceIssueKeys: keys,
-    world: { ...world, screenMountPropId: withPitch ? screenFallback : world.screenMountPropId },
+    world: { ...world, colorPalette: resolvedPalette, screenMountPropId: withPitch ? screenFallback : world.screenMountPropId },
     osProfile: {
       skin,
       hostname: `${ir.sourceProjectKey.toLowerCase()}-${skin}-01`.slice(0, 30),
@@ -213,6 +224,7 @@ export function compileFromIR(ir: WorkflowIR, opts: CompileOptions): SimulationC
         id: 'npc_lead',
         aliasName: clip(`${lead.alias} — ${lead.role}`, 80),
         role: lead.role,
+        badgeColor: npcBadge,
         glbModelId: npcGlb,
         anchorId: npcAnchor,
         secretRef: 'KEY_NPC_FAST',

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, CameraOff, ChevronLeft, ChevronRight, Mic, MicOff, Flag, ExternalLink, Timer } from 'lucide-react';
-import { isWhitelistedEmbed } from '@shared/osContract';
+import { isWhitelistedEmbed, toEmbedUrl } from '@shared/osContract';
 import { useSim } from '../vfsStore';
 import { startListening, speechRecognitionSupported, type Listener } from '../../engine3d/voice';
 import type { AppProps } from './common';
@@ -13,7 +13,8 @@ export function PresenterApp({ store, cartridge, onSlide, setTitle, active }: Ap
   const presenter = useSim(store, (s) => s.presenter);
   const slides = useMemo(() => (deck.fallbackSlides.length ? deck.fallbackSlides : [{ heading: deck.title || 'Presentation', bullets: ['Explain the problem', 'Your recommendation', 'Next steps'] }]), [deck]);
   const embed = deck.embedUrl && isWhitelistedEmbed(deck.embedUrl) ? deck.embedUrl : null;
-  const [mode, setMode] = useState<'slides' | 'embed'>(embed ? 'embed' : 'slides');
+  const embedSrc = useMemo(() => toEmbedUrl(deck.embedUrl), [deck.embedUrl]);
+  const [mode, setMode] = useState<'slides' | 'embed'>(embedSrc ? 'embed' : 'slides');
   const [index, setIndex] = useState(0);
   const [seen, setSeen] = useState<Set<number>>(new Set([0]));
   const [camErr, setCamErr] = useState('');
@@ -21,6 +22,7 @@ export function PresenterApp({ store, cartridge, onSlide, setTitle, active }: Ap
   const [interim, setInterim] = useState('');
   const [transcript, setTranscript] = useState(presenter.transcript);
   const [startedAt, setStartedAt] = useState<number | null>(null);
+  const [finishedSec, setFinishedSec] = useState<number | null>(null);
   const [tick, setTick] = useState(0);
   // Hidden desktop: stop speech-to-text so office chatter never lands in the graded transcript.
   useEffect(() => {
@@ -48,10 +50,10 @@ export function PresenterApp({ store, cartridge, onSlide, setTitle, active }: Ap
     onSlide?.(slides[index] ?? null, index, slides.length, deck.title);
   }, [index, slides]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!startedAt) return;
+    if (!startedAt || presenter.completed) return;
     const t = setInterval(() => setTick((x) => x + 1), 1000);
     return () => clearInterval(t);
-  }, [startedAt]);
+  }, [startedAt, presenter.completed]);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -138,9 +140,10 @@ export function PresenterApp({ store, cartridge, onSlide, setTitle, active }: Ap
     setInterim('');
     setTranscript(spoken);
     const durationSec = startedAt ? Math.round((Date.now() - startedAt) / 1000) : 0;
+    setFinishedSec(durationSec);
     store.completePitch({ transcript: spoken, durationSec, slidesCovered: seen.size });
   };
-  const elapsed = startedAt ? Math.round((Date.now() - startedAt) / 1000) + tick * 0 : 0;
+  const elapsed = finishedSec ?? (startedAt ? Math.round((Date.now() - startedAt) / 1000) + tick * 0 : 0);
   const words = (interim ? `${transcript} ${interim}` : transcript).split(/\s+/).filter(Boolean).length;
   const slide = slides[index]!;
 
@@ -156,8 +159,8 @@ export function PresenterApp({ store, cartridge, onSlide, setTitle, active }: Ap
             </a>
           </div>
         )}
-        {mode === 'embed' && embed ? (
-          <iframe className="presenter-embed" src={embed} title={deck.title} allow="fullscreen" referrerPolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation" />
+        {mode === 'embed' && embedSrc ? (
+          <iframe className="presenter-embed" src={embedSrc} title={deck.title} allow="fullscreen" referrerPolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation" />
         ) : (
           <div className="presenter-slide">
             <span className="slide-count">{index + 1} / {slides.length}</span>
@@ -192,8 +195,8 @@ export function PresenterApp({ store, cartridge, onSlide, setTitle, active }: Ap
       </div>
       {(camErr || micErr) && <div className="os-note warn">{camErr || micErr}</div>}
       <label className="presenter-transcript">
-        Live transcript {deck.requireMicTranscript ? '(graded)' : ''} — speak, or type/edit here
-        <textarea value={interim ? `${transcript} ${interim}` : transcript} readOnly={presenter.listening} onChange={(e) => (setTranscript(e.target.value), begin())} placeholder="Your pitch appears here as you speak. You can type or correct it." />
+        {presenter.completed ? 'Live transcript — submitted (locked for grading)' : `Live transcript ${deck.requireMicTranscript ? '(graded)' : ''} — speak, or type/edit here`}
+        <textarea value={interim ? `${transcript} ${interim}` : transcript} readOnly={presenter.listening || presenter.completed} onChange={(e) => (setTranscript(e.target.value), begin())} placeholder="Your pitch appears here as you speak. You can type or correct it." />
       </label>
     </div>
   );

@@ -120,8 +120,9 @@ const EMP_ID_RE = /\b(?:EMP|EID|STAFF|EMPID|NRIC)[-_ #:]?\d{3,}\b/gi;
 // Singapore NRIC/FIN: letter + 7 digits + checksum letter (S8812345D).
 const NRIC_RE = /\b[STFGM]\d{7}[A-Z]\b/g;
 const MRN_RE = /\bMRN[:#\s-]*\d{4,}\b/gi;
-// Unicode proper-noun word: supports accented names (Chloé Martin, José García, Renée Müller).
-const CAP_WORD = String.raw`\p{Lu}\p{Ll}+`;
+// Unicode proper-noun word: supports accented names (Chloé Martin, José García, Renée Müller)
+// as well as apostrophe (O'Connor), Mc/Mac (McDonald), and hyphenated (Jean-Luc) names.
+const CAP_WORD = String.raw`(?:\p{Lu}['\u2019]\p{Lu}\p{Ll}+|(?:Mc|Mac)\p{Lu}\p{Ll}+|\p{Lu}\p{Ll}+(?:-\p{Lu}\p{Ll}+)?)`;
 // An explicit label is required, so "Fix Patient Portal Login" is not read as a patient name. A dash
 // counts only after a space, so the compound "Patient-Portal Login" is not a label either.
 // Spaces/tabs only: the name never spans a line break, so "Patient: Maria Lopez\nGiven ..." keeps the Given line.
@@ -233,7 +234,7 @@ export class AliasEngine {
     if (!clean || clean.length < 3 || /^\[/.test(clean)) return null;
     const alias = this.alias('PERSON', clean);
     if (withParts) for (const part of clean.split(' ')) {
-      if (part.length >= 3 && /^\p{Lu}[\p{Ll}'\-]+$/u.test(part) && !NAME_STOPWORDS.has(part) && !this.variants.has(part)) this.variants.set(part, alias);
+      if (part.length >= 3 && /^(?:\p{Lu}['\u2019]\p{Lu}\p{Ll}+|(?:Mc|Mac)\p{Lu}\p{Ll}+|\p{Lu}[\p{Ll}'\-]+)$/u.test(part) && !NAME_STOPWORDS.has(part) && !this.variants.has(part)) this.variants.set(part, alias);
     }
     if (role) {
       const set = this.roles.get(alias) ?? new Set<string>();
@@ -320,14 +321,16 @@ export class AliasEngine {
     s = this.replaceRe(s, EMAIL_RE, 'EMAIL');
     URL_RE.lastIndex = 0;
     s = s.replace(URL_RE, (url) => {
+      const trail = /[.,;:]+$/.exec(url)?.[0] ?? '';
+      const cleanUrl = trail ? url.slice(0, -trail.length) : url;
       let host = '';
       try {
-        host = new URL(url).hostname.toLowerCase();
+        host = new URL(cleanUrl).hostname.toLowerCase();
       } catch {
         return url;
       }
       if (isPublicHost(host)) return url;
-      return this.alias(PRIVATE_HOST_RE.test(host) ? 'HOST' : 'DOMAIN', url.replace(/[.,;:]+$/, ''));
+      return this.alias(PRIVATE_HOST_RE.test(host) ? 'HOST' : 'DOMAIN', cleanUrl) + trail;
     });
     s = this.replaceRe(s, IPV4_RE, 'HOST', (m) => m.split('.').every((o) => Number(o) <= 255));
     s = this.replaceRe(s, IPV6_RE, 'HOST');

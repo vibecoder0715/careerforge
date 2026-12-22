@@ -9,6 +9,9 @@ Adapted from `@inob/core` and `@inob/runtime`. INOB wires AI replies to 3D chara
 4. `simplifySpokenText` swaps corporate jargon for plain words and the reply is capped at 3 sentences.
 5. `SpeechArbiter` lets one NPC speak at a time. `SentenceChunker` starts speech on the first full sentence.
 
+## Color Identity
+- Each NPC MUST declare a vivid, non-greyscale `badgeColor` (`#RRGGBB`) distinct from every other NPC in `inobCharacters[]`. The 3D stage renders it as their character halo and name-tag accent, and Gate 2 / `wire-inob-characters` reject missing, greyscale, or duplicate colors.
+
 ## Tag menu
 | Tag | Values |
 | :--- | :--- |

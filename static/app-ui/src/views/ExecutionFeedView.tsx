@@ -157,7 +157,17 @@ export function ExecutionFeedView({ state, navigate, onFeed }: Props) {
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div className="inline" style={{ gap: 8 }}>
                     <strong>{g.title}</strong>
-                    {st ? <Pill kind={st.status === 'PASS' ? 'pass' : 'fail'} label={st.status === 'PASS' ? 'Pass' : `${st.errorCount} error${st.errorCount === 1 ? '' : 's'}`} /> : <Pill kind="info" label="Not run" />}
+                    {st ? (
+                      st.status === 'PASS' ? (
+                        <Pill kind="pass" label="Pass" />
+                      ) : st.status === 'SKIPPED' ? (
+                        <Pill kind="info" label="Skipped" />
+                      ) : (
+                        <Pill kind="fail" label={`${st.errorCount} error${st.errorCount === 1 ? '' : 's'}`} />
+                      )
+                    ) : (
+                      <Pill kind="info" label="Not run" />
+                    )}
                   </div>
                   <p className="text-tertiary" style={{ marginTop: 2 }}>{g.what}</p>
                   {errs.length > 0 && (

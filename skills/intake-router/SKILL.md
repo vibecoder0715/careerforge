@@ -32,8 +32,8 @@ Plan the slots as a harness-agnostic task manifest so the host decides single-st
  {"slot":"tasks","parallel_safe":false,"depends_on":["osProfile","inobCharacters"]}]
 ```
 1. `configure-os-profile` stages `osProfile` and returns `taskContract` (every valid triggerEvent and stateKey).
-2. `wire-inob-characters` stages `inobCharacters`. Anchors must belong to the room you pick. If your domain differs from the IR's `suggestedDomain`, pass it as `domainPack` here so the anchor check uses its room.
-3. `finalize-and-verify` with the draftId (and `domainPack` if you changed it). Send `cartridgeJson` with `world`, `tasks`, `evaluatorConfig` and metadata, or omit it so the in-Jira compiler fills them from the Workflow IR and your domain. Staged slots are merged in.
+2. `wire-inob-characters` stages `inobCharacters`. Every character MUST have a unique vivid 6-digit hex `badgeColor` (no greyscale or duplicate NPC colors). Anchors must belong to the room you pick. If your domain differs from the IR's `suggestedDomain`, pass it as `domainPack` here so the anchor check uses its room.
+3. `finalize-and-verify` with the draftId (and `domainPack` if you changed it). Send `cartridgeJson` with `world` (MUST include `colorPalette` with distinct vivid `primary`, `secondary`, `accent`, `wallTint`, `floorTint`), `tasks`, `evaluatorConfig` and metadata, or omit it so the in-Jira compiler fills them from the Workflow IR and your domain. Staged slots are merged in. Gate 2 rejects monochrome, grey, or indistinct palettes.
 
 Reference secrets only as variable names (`KEY_NPC_FAST`, `KEY_EVALUATOR`). Never write raw keys. `list-secret-var-names` returns `elements`: for colleague dialogue, grading, voice and 3D generation it names the fields, the providers that fit (Gemini or OpenAI for AI, ElevenLabs for voice, Tripo3D or Meshy for 3D) and the configured variables. Add `fallbackSecretRefs` (AI) or `ttsFallbackSecretRefs` (voice) to chain more keys.
 

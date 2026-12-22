@@ -5,22 +5,34 @@ import catalog from '@skills/realistic-3d-assets/references/glb-catalog.json';
 import salesSample from '../../../src/samples/sample-sales-cartridge.json';
 import analystSample from '../../../src/samples/sample-analyst-cartridge.json';
 import { runLayer1, vfsBaseline, activityCap, type SessionEvent, type StateMap } from '@shared/evaluation';
+import { ensureCartridgeColors } from '@shared/colorPalette';
 import { scriptedFallbackReply, simplifySpokenText, toDisplaySpans } from '@shared/inobCore';
 import type { CartridgeIndexEntry, Scorecard, SimulationCartridge, WorkspaceState } from './types';
 
 const templates = import.meta.glob('../../../skills/domains/*/*.cartridge.json', { eager: true, import: 'default' }) as Record<string, SimulationCartridge>;
-const withDefaults = (c: SimulationCartridge): SimulationCartridge => ({
-  ...c,
-  world: { ...c.world, screenMountPropId: c.world.screenMountPropId ?? 'meeting_screen' },
-  evaluatorConfig: { ...c.evaluatorConfig, gradingMode: c.evaluatorConfig.gradingMode ?? 'STRICT', passingScore: c.evaluatorConfig.passingScore ?? 70 },
-});
+const withDefaults = (c: SimulationCartridge): SimulationCartridge =>
+  ensureCartridgeColors({
+    ...c,
+    world: { ...c.world, screenMountPropId: c.world.screenMountPropId ?? 'meeting_screen' },
+    evaluatorConfig: { ...c.evaluatorConfig, gradingMode: c.evaluatorConfig.gradingMode ?? 'STRICT', passingScore: c.evaluatorConfig.passingScore ?? 70 },
+  });
 const LIBRARY: Array<{ c: SimulationCartridge; origin: CartridgeIndexEntry['origin'] }> = [
   { c: withDefaults(salesSample as SimulationCartridge), origin: 'sample' },
   { c: withDefaults(analystSample as SimulationCartridge), origin: 'sample' },
   ...Object.values(templates).map((c) => ({ c: withDefaults(c), origin: 'template' as const })),
 ];
 const entry = ({ c, origin }: (typeof LIBRARY)[number]): CartridgeIndexEntry => ({
-  id: c.id, title: c.title, domainPack: c.domainPack, skin: c.osProfile.skin, roomGlbId: c.world.roomGlbId, gradingMode: c.evaluatorConfig.gradingMode ?? 'STRICT', sourceIssueKeys: c.sourceIssueKeys, draftId: '', createdAt: 0, origin,
+  id: c.id,
+  title: c.title,
+  domainPack: c.domainPack,
+  skin: c.osProfile.skin,
+  roomGlbId: c.world.roomGlbId,
+  colorPalette: { primary: c.world.colorPalette.primary, secondary: c.world.colorPalette.secondary, accent: c.world.colorPalette.accent },
+  gradingMode: c.evaluatorConfig.gradingMode ?? 'STRICT',
+  sourceIssueKeys: c.sourceIssueKeys,
+  draftId: '',
+  createdAt: 0,
+  origin,
 });
 const find = (id: unknown) => {
   const hit = LIBRARY.find((x) => x.c.id === id);

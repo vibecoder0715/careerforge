@@ -131,7 +131,7 @@ export function App() {
   const feedBadge = state ? state.feed.filter((e) => e.ts > feedSeen && e.kind !== 'player').length : 0;
   const feedCritical = !!state && (state.latestVerification?.status === 'FAILED' || state.feed.some((e) => e.ts > feedSeen && e.status === 'error'));
   const stageBadge = state ? state.cartridges.filter((c) => c.origin === 'compiled' && !played.includes(c.id)).length : 0;
-  const vaultBadge = state ? (state.vault.availableKeys.some((k) => (k.varName === 'KEY_1' || k.varName === 'KEY_2') && k.configured) ? 0 : 1) : 0;
+  const vaultBadge = state ? (state.vault.availableKeys.some((k) => (k.provider === 'gemini' || k.provider === 'openai') && k.configured) ? 0 : 1) : 0;
   const issuePanel = state?.module === 'jira:issuePanel';
 
   const views = state && (

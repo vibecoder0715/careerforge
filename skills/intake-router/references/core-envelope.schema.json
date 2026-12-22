@@ -13,7 +13,27 @@
     "domainPack": { "enum": ["occ-01-medical", "occ-02-biz-sales-hr", "occ-03-it-cyber-ml-net", "occ-04-acc-finance", "occ-05-mech-elec-eng", "occ-06-research-lab", "occ-07-mfg-logistics", "occ-08-service-humanities", "occ-09-nursing", "occ-10-management", "occ-11-fde", "custom"] },
     "sourceJiraProject": { "type": "string" },
     "sourceIssueKeys": { "type": "array", "items": { "type": "string" } },
-    "world": { "type": "object", "required": ["roomGlbId", "activePropIds"], "properties": { "roomGlbId": { "type": "string" }, "activePropIds": { "type": "array", "items": { "type": "string" }, "maxItems": 16 }, "screenMountPropId": { "type": "string", "description": "A prop with screen=true that is also in activePropIds. If omitted, the first such prop is used." } } },
+    "world": {
+      "type": "object",
+      "required": ["roomGlbId", "activePropIds", "colorPalette"],
+      "properties": {
+        "roomGlbId": { "type": "string" },
+        "activePropIds": { "type": "array", "items": { "type": "string" }, "maxItems": 16 },
+        "screenMountPropId": { "type": "string", "description": "A prop with screen=true that is also in activePropIds. If omitted, the first such prop is used." },
+        "colorPalette": {
+          "type": "object",
+          "required": ["primary", "secondary", "accent", "wallTint", "floorTint"],
+          "properties": {
+            "primary": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+            "secondary": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+            "accent": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+            "wallTint": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+            "floorTint": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+            "ambientTint": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" }
+          }
+        }
+      }
+    },
     "osProfile": { "type": "object", "description": "See os-desktop-config Tier 2 contract." },
     "inobCharacters": { "type": "array", "minItems": 1, "maxItems": 6, "description": "See inob-wiring Tier 2 contract." },
     "tasks": {
@@ -52,6 +72,7 @@
   },
   "x-rules": [
     "Task weights are whole numbers that sum to 100. Competency weights are whole numbers that sum to 100.",
+    "MANDATORY DISTINCT COLORS: Set vivid non-greyscale hex colors (#RRGGBB) on world.colorPalette (primary, secondary, accent, wallTint, floorTint) and a unique vivid badgeColor on each inobCharacters[] entry. Monochrome, flat grey, or duplicate colors fail Gate 2.",
     "AI fields (evaluatorConfig.secretRef, inobCharacters[].secretRef and their fallbackSecretRefs, max 3) take gemini or openai keys; voice fields (ttsSecretRef, ttsFallbackSecretRefs, max 2) take elevenlabs keys. list-secret-var-names.elements lists the variables that fit each element.",
     "finalize-and-verify merges staged configure-os-profile / wire-inob-characters slots. Omit cartridgeJson to let the in-Jira compiler fill world, tasks and evaluatorConfig from the Workflow IR.",
     "At least one task has successNextState debrief_pass; at least one root task has dependsOn [].",

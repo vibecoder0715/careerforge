@@ -1,5 +1,5 @@
 // UI-side type imports. All are `import type` so no backend code (Forge SDK, zod) is bundled.
-export type { SimulationCartridge, InobCharacter, GherkinTask, OSProfile, OsSkin, OsAppId, Mood, VerifierError } from '@cf/types/cartridge';
+export type { SimulationCartridge, InobCharacter, WorldColorPalette, GherkinTask, OSProfile, OsSkin, OsAppId, Mood, VerifierError } from '@cf/types/cartridge';
 export type { Scorecard } from '@cf/jira/debriefPoster';
 export type { ScrubResult, WorkflowIR, ScrubTelemetry } from '@cf/privacy/piiScrubber';
 export type { FeedEvent } from '@cf/mcp/feed';

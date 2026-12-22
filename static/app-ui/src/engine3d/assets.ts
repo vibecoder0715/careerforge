@@ -85,15 +85,29 @@ export class ModelCache {
 async function loadGenerated(glbModelId: string, cancelled: () => boolean): Promise<Parsed> {
   const first = await call<{ base64: string; chunks: number } | { error: string }>('fetchGeneratedAsset', { glbModelId, chunk: 0 });
   if ('error' in first) throw new Error(first.error);
-  const parts = [first.base64];
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  const push = (b64: string) => {
+    const bin = atob(b64);
+    const arr = new Uint8Array(bin.length);
+    for (let j = 0; j < bin.length; j++) arr[j] = bin.charCodeAt(j);
+    chunks.push(arr);
+    total += arr.length;
+  };
+  push(first.base64);
   for (let i = 1; i < Math.min(first.chunks, 12); i++) {
     // Each chunk is a resolver invocation: stop downloading once the stage is gone.
     if (cancelled()) throw new Error('stage closed');
     const next = await call<{ base64: string } | { error: string }>('fetchGeneratedAsset', { glbModelId, chunk: i });
     if ('error' in next) throw new Error(next.error);
-    parts.push(next.base64);
+    push(next.base64);
   }
-  const bytes = Uint8Array.from(atob(parts.join('')), (c) => c.charCodeAt(0));
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const c of chunks) {
+    bytes.set(c, offset);
+    offset += c.length;
+  }
   const g = await loader.parseAsync(bytes.buffer, '');
   return { scene: g.scene, animations: g.animations };
 }

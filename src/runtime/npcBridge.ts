@@ -143,7 +143,7 @@ export async function ttsSynthesize(input: { cartridge: SimulationCartridge; npc
         redirect: 'error',
         headers: { 'xi-api-key': secret.value, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
         body: JSON.stringify({ text, model_id: model, voice_settings: { stability: 0.5, similarity_boost: 0.75 } }),
-        signal: AbortSignal.timeout(Math.min(TTS_KEY_TIMEOUT_MS, left)),
+        signal: AbortSignal.timeout(Math.floor(Math.min(TTS_KEY_TIMEOUT_MS, left))),
       });
       if (!res.ok || !res.headers.get('content-type')?.startsWith('audio/mpeg')) {
         await res.body?.cancel().catch(() => undefined);

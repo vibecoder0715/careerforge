@@ -15,7 +15,15 @@
       "dual_monitor_desk",
       "office_phone"
     ],
-    "screenMountPropId": "dual_monitor_desk"
+    "screenMountPropId": "dual_monitor_desk",
+    "colorPalette": {
+      "primary": "#1D4ED8",
+      "secondary": "#15803D",
+      "accent": "#CA8A04",
+      "wallTint": "#EFF6FF",
+      "floorTint": "#BFDBFE",
+      "ambientTint": "#E0E7FF"
+    }
   },
   "osProfile": {
     "skin": "windows",
@@ -103,7 +111,8 @@
           "intentKeyword": "audit",
           "reply": "Make sure INV-902 and the variance amount are clearly stated in Audit_Memo.md."
         }
-      ]
+      ],
+      "badgeColor": "#059669"
     }
   ],
   "tasks": [

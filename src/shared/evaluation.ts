@@ -46,13 +46,6 @@ function countOccurrences(haystack: string, needle: string): number {
 // Lowercase letters and digits only, so cosmetic edits (case, punctuation, spacing) compare equal.
 const norm = (l: string) => l.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 
-/** True when `a` is a subsequence of `b`, i.e. `a` can be made from `b` by deleting characters only. */
-function isSubseq(a: string, b: string): boolean {
-  let j = 0;
-  for (let i = 0; i < b.length && j < a.length; i++) if (b[i] === a[j]) j++;
-  return j === a.length;
-}
-
 /**
  * `baseline` holds the seed content of each vfs:<path> key. For `contains` on a VFS file the
  * expected text must be ADDED by the trainee (more occurrences than the seed), so saving an
@@ -67,10 +60,16 @@ export function evaluatePredicate(pred: PredicateLike, state: StateMap, log: Ses
       if (!has || actual === null || actual === undefined || exp === false) return { passed: false, actual };
       // A seeded VFS file only "exists" as trainee work once its content differs from the seed.
       const seed = baseline[pred.stateKey];
-      // Cosmetic edits and pure deletions (a subsequence of the seed) are not work.
+      // Cosmetic edits, truncations, and deleting or splitting seeded lines are not work.
       if (pred.stateKey.startsWith('vfs:') && seed !== undefined) {
         const a = norm(String(actual)), s = norm(seed);
-        return { passed: a !== s && !isSubseq(a, s), actual };
+        if (!a || a === s || s.includes(a)) return { passed: false, actual };
+        const seedNorm = seed.split(/\r?\n/).map(norm).filter(Boolean);
+        const actualLines = String(actual).split(/\r?\n/).map(norm).filter(Boolean);
+        if (!actualLines.length || actualLines.every((line) => seedNorm.some((sn) => sn.includes(line)))) {
+          return { passed: false, actual };
+        }
+        return { passed: true, actual };
       }
       return { passed: true, actual };
     }
@@ -89,13 +88,13 @@ export function evaluatePredicate(pred: PredicateLike, state: StateMap, log: Ses
       // Rewording a seeded line ("- Risks:" -> "- Risks: cap 15%") keeps the count equal; count it
       // when the value appears on a line the trainee changed or added.
       if (seedText === undefined) return { passed: false, actual };
-      // A cosmetic edit to a seeded line, or deleting/splitting part of one (each piece is a
-      // subsequence of the seed line), never counts as work.
-      const seedNorm = seedText.split(/\r?\n/).map(norm);
+      // A cosmetic edit to a seeded line, or deleting/splitting part of one (a contiguous
+      // substring of a seed line), never counts as work.
+      const seedNorm = seedText.split(/\r?\n/).map(norm).filter(Boolean);
       const seedLines = new Set(seedNorm);
       const isSeeded = (l: string) => {
         const n = norm(l);
-        return seedLines.has(n) || seedNorm.some((s) => isSubseq(n, s));
+        return !n || seedLines.has(n) || seedNorm.some((s) => s.includes(n));
       };
       const changed = String(actual ?? '').split(/\r?\n/).filter((l) => !isSeeded(l)).join('\n');
       return { passed: countOccurrences(changed, String(exp)) > 0, actual };

@@ -294,12 +294,26 @@ export function SheetApp({ store, arg, argNonce, setTitle }: AppProps) {
     setTimeout(() => setNote(''), 2500);
   };
   const exportCsv = () => {
+    if (!file) return;
     const blob = new Blob([toCsv(values.map((r) => r.map(String)))], { type: 'text/csv' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = basename(path ?? 'sheet.csv');
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  const createSheet = () => {
+    let target = `${store.home}/Documents/sheet.csv`;
+    for (let n = 2; files[target]; n++) target = `${store.home}/Documents/sheet-${n}.csv`;
+    const r = store.saveFile(target, 'Column A,Column B\n,', 'text/csv');
+    if (!r.ok) {
+      setNote(r.error ?? 'Could not create sheet');
+      setTimeout(() => setNote(''), 2500);
+      return;
+    }
+    setPath(target);
+    setNote(`Created ${basename(target)}`);
+    setTimeout(() => setNote(''), 2500);
   };
   const raw = grid[sel.r]?.[sel.c] ?? '';
 
@@ -325,7 +339,7 @@ export function SheetApp({ store, arg, argNonce, setTitle }: AppProps) {
         <button className="os-btn" onClick={() => setGrid((g) => g.map((r) => [...r, '']))} disabled={!file?.editable || cols >= 26}>
           <Plus size={14} /> Col
         </button>
-        <button className="os-btn" onClick={exportCsv}>
+        <button className="os-btn" onClick={exportCsv} disabled={!file}>
           <Download size={14} /> CSV
         </button>
         {file && !file.editable ? (
@@ -340,6 +354,14 @@ export function SheetApp({ store, arg, argNonce, setTitle }: AppProps) {
       </div>
       {note && <div className="os-note ok">{note}</div>}
       <div className="sheet-grid-wrap">
+        {!file ? (
+          <div className="app-empty" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+            <p>No spreadsheets in this simulation yet.</p>
+            <button className="os-btn primary" onClick={createSheet}>
+              <Plus size={14} /> Create new sheet
+            </button>
+          </div>
+        ) : (
         <table className="sheet-grid">
           <thead>
             <tr>
@@ -375,6 +397,7 @@ export function SheetApp({ store, arg, argNonce, setTitle }: AppProps) {
             ))}
           </tbody>
         </table>
+        )}
       </div>
     </div>
   );

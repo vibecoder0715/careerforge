@@ -151,9 +151,31 @@ export function isWhitelistedEmbed(url: string | undefined): boolean {
   if (!url) return false;
   try {
     const u = new URL(url);
-    return u.protocol === 'https:' && EMBED_HOST_WHITELIST.includes(u.hostname);
+    if (u.protocol !== 'https:' || u.username || u.password || u.port) return false;
+    return EMBED_HOST_WHITELIST.includes(u.hostname.toLowerCase());
   } catch {
     return false;
+  }
+}
+
+/** Normalizes a whitelisted Canva or Google Slides URL into an embeddable iframe URL. */
+export function toEmbedUrl(url: string | undefined): string | null {
+  if (!isWhitelistedEmbed(url)) return null;
+  try {
+    const u = new URL(url!);
+    const host = u.hostname.toLowerCase();
+    if ((host === 'canva.com' || host === 'www.canva.com') && /\/design\/.+\/(?:view|edit)\/?$/i.test(u.pathname)) {
+      u.pathname = u.pathname.replace(/\/edit\/?$/i, '/view');
+      if (!u.searchParams.has('embed')) u.searchParams.set('embed', '');
+      return u.toString().replace(/([?&])embed=(&|$)/, '$1embed$2');
+    }
+    if (host === 'docs.google.com' && /^\/presentation\/d\/[^/]+\/(?:edit|view|present)\/?$/i.test(u.pathname)) {
+      u.pathname = u.pathname.replace(/\/(?:edit|view|present)\/?$/i, '/embed');
+      return u.toString();
+    }
+    return u.toString();
+  } catch {
+    return null;
   }
 }
 

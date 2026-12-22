@@ -111,27 +111,34 @@ export function updateCharacter(model: CharacterInstance, dt: number): void {
   }
 }
 
-export function makeNameTag(text: string, sub: string): THREE.Sprite {
+export function makeNameTag(text: string, sub: string, badgeColor = '#2563EB'): THREE.Sprite {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 128;
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = 'rgba(0,0,0,0.72)';
-  const r = 26;
+  ctx.fillStyle = 'rgba(12, 16, 24, 0.88)';
+  const r = 24;
   ctx.beginPath();
   ctx.roundRect(8, 18, 496, 92, r);
   ctx.fill();
+  ctx.strokeStyle = badgeColor;
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  ctx.fillStyle = badgeColor;
+  ctx.beginPath();
+  ctx.roundRect(22, 30, 12, 68, 6);
+  ctx.fill();
   ctx.fillStyle = '#ffffff';
-  ctx.font = '600 38px Inter, sans-serif';
+  ctx.font = '700 36px Inter, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(text.slice(0, 26), 256, 62);
-  ctx.fillStyle = '#d4d4d8';
-  ctx.font = '26px Inter, sans-serif';
-  ctx.fillText(sub.slice(0, 34), 256, 96);
+  ctx.fillText(text.slice(0, 24), 266, 62);
+  ctx.fillStyle = '#e5e7eb';
+  ctx.font = '600 24px Inter, sans-serif';
+  ctx.fillText(sub.slice(0, 32), 266, 95);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
-  sprite.scale.set(0.9, 0.225, 1);
+  sprite.scale.set(0.92, 0.23, 1);
   sprite.renderOrder = 10;
   return sprite;
 }

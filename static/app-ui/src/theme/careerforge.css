@@ -114,11 +114,16 @@
 
 /* Launcher */
 .launcher-row strong { display: block; }
+.launcher-title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.palette-dots { display: inline-flex; align-items: center; gap: 4px; }
+.palette-dots span { width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.25); display: inline-block; }
+.domain-pill { display: inline-block; font-family: var(--font-mono); font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 9999px; border: 1px solid currentColor; }
 .issue-panel-shell .main-viewport { padding: 20px 24px; }
 
 /* Playable stage */
 .sim-fullscreen { position: fixed; inset: 0; z-index: 400; background: #0b0d10; overflow: hidden; color: #fff; }
 .stage-canvas { position: absolute; inset: 0; }
+.stage-webgl-host { position: absolute; inset: 0; }
 .stage-canvas canvas { display: block; width: 100% !important; height: 100% !important; outline: none; }
 .stage-webgl-fallback { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; background: var(--bg-app); color: var(--text-primary); font-size: 14px; }
 .stage-webgl-fallback .inline { justify-content: center; }
@@ -129,27 +134,27 @@
 .hud-top > * { pointer-events: auto; }
 .hud-card { background: rgba(255, 255, 255, 0.94); color: #000; border: 1px solid #000; border-radius: var(--radius-md); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); }
 [data-theme='dark'] .hud-card { background: rgba(10, 10, 10, 0.92); color: #fff; border-color: #fff; }
-.hud-tasks { width: min(360px, calc(100vw - 24px)); padding: 10px 12px; }
+.hud-tasks { width: min(360px, calc(100vw - 24px)); padding: 10px 12px; border-top: 4px solid var(--sim-primary, #2563eb); }
 .hud-head { display: flex; align-items: center; gap: 8px; }
 .hud-head .btn-text { padding: 4px; color: inherit; }
 .hud-title { display: block; font-family: var(--font-serif); font-weight: 800; font-size: 15px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hud-sub { display: flex; align-items: center; gap: 4px; font-size: 11.5px; opacity: 0.7; }
+.hud-sub { display: flex; align-items: center; gap: 4px; font-size: 11.5px; opacity: 0.78; color: var(--sim-secondary, inherit); font-weight: 600; }
 .hud-task-list { list-style: none; margin-top: 8px; display: flex; flex-direction: column; gap: 4px; max-height: 42vh; overflow-y: auto; }
 .hud-task-list li { display: flex; gap: 7px; align-items: flex-start; font-size: 12.5px; line-height: 1.4; padding: 4px 6px; border-radius: var(--radius-sm); }
 .hud-task-list li svg { flex-shrink: 0; margin-top: 2px; }
 .hud-task-list li.done { opacity: 0.55; text-decoration: line-through; }
 .hud-task-list li.done svg { color: var(--status-safe-border); }
-.hud-task-list li.now { background: rgba(102, 55, 31, 0.1); font-weight: 700; }
-[data-theme='dark'] .hud-task-list li.now { background: rgba(255, 255, 255, 0.1); }
-.hud-task-list li small { display: block; font-weight: 500; font-size: 11.5px; opacity: 0.8; margin-top: 2px; }
+.hud-task-list li.now { background: color-mix(in srgb, var(--sim-primary, #2563eb) 14%, transparent); border-left: 3px solid var(--sim-primary, #2563eb); font-weight: 700; }
+[data-theme='dark'] .hud-task-list li.now { background: color-mix(in srgb, var(--sim-primary, #60a5fa) 22%, transparent); }
+.hud-task-list li small { display: block; font-weight: 500; font-size: 11.5px; opacity: 0.85; margin-top: 2px; }
 .hud-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
-.hud-seg { border-color: #000; background: rgba(255, 255, 255, 0.94); }
+.hud-seg { border-color: var(--sim-primary, #000); background: rgba(255, 255, 255, 0.94); }
 .hud-seg button { color: #333; }
-.hud-seg button.active { background: #000; color: #fff; }
-.hud-btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 9999px; border: 1px solid #000; background: rgba(255, 255, 255, 0.94); color: #000; font-size: 12.5px; font-weight: 700; cursor: pointer; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2); }
-.hud-btn:hover { background: #fff; }
-.hud-end { background: #000; color: #fff; border-color: #000; }
-.hud-end:hover { background: #222; }
+.hud-seg button.active { background: var(--sim-primary, #000); color: var(--sim-primary-fg, #fff); }
+.hud-btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 9999px; border: 1.5px solid var(--sim-secondary, #000); background: rgba(255, 255, 255, 0.94); color: #000; font-size: 12.5px; font-weight: 700; cursor: pointer; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2); }
+.hud-btn:hover { background: #fff; border-color: var(--sim-primary, #000); }
+.hud-end { background: var(--sim-accent, #000); color: var(--sim-accent-fg, #fff); border-color: var(--sim-accent, #000); }
+.hud-end:hover { filter: brightness(0.92); background: var(--sim-accent, #222); }
 .hud-warning { position: absolute; top: 70px; left: 50%; transform: translateX(-50%); z-index: 21; background: var(--status-warning-bg); color: var(--status-warning-text); border: 1px solid var(--status-warning-border); border-radius: var(--radius-sm); padding: 8px 14px; font-size: 12.5px; display: flex; align-items: center; gap: 8px; max-width: 80vw; }
 .hud-warning.error { background: var(--status-critical-bg); color: var(--status-critical-text); border-color: var(--status-critical-border); }
 .hud-prompt { position: absolute; bottom: 92px; left: 50%; transform: translateX(-50%); z-index: 20; display: flex; gap: 10px; }
@@ -213,19 +218,21 @@
 .section-title .text-tertiary { font-family: var(--font-sans); font-weight: 600; -webkit-text-stroke: 0; }
 .mood-neutral { background: #9ca3af; }
 
-/* 3D HUD in dark mode: every control follows the theme, not only the task card. */
-[data-theme='dark'] .hud-btn, [data-theme='dark'] .hud-seg, [data-theme='dark'] .hud-prompt button { background: rgba(10, 10, 10, 0.92); color: #fff; border-color: #fff; }
+/* 3D HUD in dark mode: preserve simulation accent/primary palette while adapting surface controls. */
+[data-theme='dark'] .hud-btn, [data-theme='dark'] .hud-seg, [data-theme='dark'] .hud-prompt button { background: rgba(10, 10, 10, 0.92); color: #fff; border-color: var(--sim-secondary, #fff); }
 [data-theme='dark'] .hud-btn:hover { background: #1a1a1a; }
 [data-theme='dark'] .hud-seg button { color: #ccc; }
-[data-theme='dark'] .hud-seg button.active, [data-theme='dark'] .hud-end { background: #fff; color: #000; border-color: #fff; }
-[data-theme='dark'] .hud-end:hover { background: #e5e5e5; }
-[data-theme='dark'] .hud-prompt kbd { background: #fff; color: #000; }
+[data-theme='dark'] .hud-seg button.active { background: var(--sim-primary, #fff); color: var(--sim-primary-fg, #000); }
+[data-theme='dark'] .hud-end { background: var(--sim-accent, #fff); color: var(--sim-accent-fg, #000); border-color: var(--sim-accent, #fff); }
+[data-theme='dark'] .hud-end:hover { filter: brightness(1.08); }
+[data-theme='dark'] .hud-prompt kbd { background: var(--sim-primary, #fff); color: var(--sim-primary-fg, #000); }
 
 /* Stage toasts use theme tokens (the OS toast keeps its native look inside the desktop). */
 .stage-toasts .os-toast { background: var(--bg-surface); color: var(--text-primary); border: 1px solid var(--border-card); border-left: 4px solid var(--status-critical-border); }
 .stage-toasts .os-toast p { color: var(--text-secondary); }
 .stage-toasts .toast-actions button { background: var(--bg-app); color: var(--text-primary); border-color: var(--border-subtle); }
 .stage-crash { z-index: 700; }
+.walkthrough-close { position: fixed; top: 16px; right: 24px; z-index: 60; padding: 6px 12px; font-size: 13px; background: var(--bg-surface); }
 
 @media (max-width: 900px) {
   .intake-grid, .diff-columns, .privacy-grid, .scorecard-grid { grid-template-columns: 1fr; }

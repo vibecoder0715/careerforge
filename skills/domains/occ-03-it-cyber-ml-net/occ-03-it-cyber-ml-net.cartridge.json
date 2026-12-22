@@ -16,7 +16,15 @@
       "soc_wall_screen",
       "office_phone"
     ],
-    "screenMountPropId": "soc_wall_screen"
+    "screenMountPropId": "soc_wall_screen",
+    "colorPalette": {
+      "primary": "#06B6D4",
+      "secondary": "#7C3AED",
+      "accent": "#84CC16",
+      "wallTint": "#1E293B",
+      "floorTint": "#0F172A",
+      "ambientTint": "#38BDF8"
+    }
   },
   "osProfile": {
     "skin": "ubuntu",
@@ -103,7 +111,8 @@
           "intentKeyword": "drift",
           "reply": "Good eye on the 0.41 drift score; flag it in your SEC-304 comment."
         }
-      ]
+      ],
+      "badgeColor": "#059669"
     }
   ],
   "tasks": [

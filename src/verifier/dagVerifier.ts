@@ -45,6 +45,24 @@ export function verifyTaskDag(cartridge: unknown): VerifierError[] {
     return errors;
   }
 
+  // Check uniqueness across cartridge entity collections so triggers and predicates remain unambiguous.
+  const checkUnique = (items: Loose[], pick: (item: Loose) => unknown, basePath: string, field: string, code: string, label: string) => {
+    const seen = new Map<string, number>();
+    items.forEach((item, idx) => {
+      const k = typeof pick(item) === 'string' ? String(pick(item)) : '';
+      if (!k) return;
+      if (seen.has(k)) errors.push(err(`${basePath}[${idx}].${field}`, code, `${label} '${k}' is already used at ${basePath}[${seen.get(k)}]. Use a unique value.`));
+      else seen.set(k, idx);
+    });
+  };
+  checkUnique(npcs, (n) => n?.id, 'inobCharacters', 'id', 'DUPLICATE_NPC_ID', 'Character id');
+  checkUnique(asArray(c.osProfile?.vfsFiles), (f) => f?.path, 'osProfile.vfsFiles', 'path', 'DUPLICATE_VFS_PATH', 'VFS path');
+  checkUnique(asArray(c.osProfile?.seedEmails), (m) => m?.id, 'osProfile.seedEmails', 'id', 'DUPLICATE_EMAIL_ID', 'Seed email id');
+  checkUnique(asArray(c.osProfile?.seedMiniJiraTickets), (t) => t?.key, 'osProfile.seedMiniJiraTickets', 'key', 'DUPLICATE_TICKET_KEY', 'Ticket key');
+  checkUnique(asArray(c.osProfile?.phoneAlerts), (a) => a?.id, 'osProfile.phoneAlerts', 'id', 'DUPLICATE_ALERT_ID', 'Phone alert id');
+
+  const readOnlyPaths = new Set(asArray(c.osProfile?.vfsFiles).filter((f) => typeof f?.path === 'string' && f?.editable === false).map((f) => String(f.path)));
+
   // 4a + 4b per task, plus playability checks (the referenced app must be enabled).
   const ids = new Map<string, number>();
   tasks.forEach((t, i) => {
@@ -67,11 +85,15 @@ export function verifyTaskDag(cartridge: unknown): VerifierError[] {
         [/^mail:/, ['mail'], 'mail'],
         [/^presenter:/, ['presenter'], 'presenter'],
         [/^terminal:/, ['terminal'], 'terminal'],
+        [/^phone:/, ['phone'], 'phone'],
       ];
       for (const [re, apps, suggest] of needs) {
         if (re.test(key) && !apps.some((a) => enabledApps.includes(a))) {
           errors.push(err(`osProfile.enabledApps`, 'APP_NOT_ENABLED', `Task '${id}' reads ${key} but none of [${apps.join(', ')}] is enabled. Add '${suggest}' to enabledApps.`));
         }
+      }
+      if (key.startsWith('vfs:') && readOnlyPaths.has(key.slice(4))) {
+        errors.push(err(`tasks[${i}].completionPredicate.stateKey`, 'READ_ONLY_VFS_TARGET', `File '${key.slice(4)}' has editable: false, so the trainee cannot save changes to it. Set editable: true or target an editable file.`));
       }
       if (/^presenter:/.test(key) && c.osProfile?.presentationDeck?.enabled !== true) {
         errors.push(err('osProfile.presentationDeck.enabled', 'PRESENTER_DISABLED', `Task '${id}' needs a live pitch. Set presentationDeck.enabled to true and add fallbackSlides.`));

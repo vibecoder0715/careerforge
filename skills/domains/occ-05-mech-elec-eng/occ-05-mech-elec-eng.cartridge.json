@@ -18,7 +18,15 @@
       "pcb_prototype_rig",
       "office_phone"
     ],
-    "screenMountPropId": "dual_monitor_desk"
+    "screenMountPropId": "dual_monitor_desk",
+    "colorPalette": {
+      "primary": "#EA580C",
+      "secondary": "#2563EB",
+      "accent": "#10B981",
+      "wallTint": "#FFF7ED",
+      "floorTint": "#DBEAFE",
+      "ambientTint": "#FFEDD5"
+    }
   },
   "osProfile": {
     "skin": "windows",
@@ -106,7 +114,8 @@
           "intentKeyword": "m-209",
           "reply": "M-209 at 12.02mm is within +-0.05mm, so the mechanical bore is good to go."
         }
-      ]
+      ],
+      "badgeColor": "#059669"
     }
   ],
   "tasks": [

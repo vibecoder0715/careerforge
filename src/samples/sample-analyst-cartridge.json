@@ -9,7 +9,15 @@
   "world": {
     "roomGlbId": "product_studio_v1",
     "activePropIds": ["dual_monitor_desk", "desk_laptop", "boardroom_projector", "planning_board", "office_phone", "documents"],
-    "screenMountPropId": "boardroom_projector"
+    "screenMountPropId": "boardroom_projector",
+    "colorPalette": {
+      "primary": "#4F46E5",
+      "secondary": "#0891B2",
+      "accent": "#EA580C",
+      "wallTint": "#EEF2FF",
+      "floorTint": "#CFFAFE",
+      "ambientTint": "#E0E7FF"
+    }
   },
   "osProfile": {
     "skin": "ubuntu",
@@ -70,6 +78,7 @@
       "id": "npc_product_manager",
       "aliasName": "[PERSON_1] — Product Manager",
       "role": "Product Manager",
+      "badgeColor": "#7C3AED",
       "glbModelId": "char_manager_01",
       "anchorId": "meeting_room",
       "secretRef": "KEY_NPC_FAST",
@@ -90,6 +99,7 @@
       "id": "npc_sales_alex",
       "aliasName": "[PERSON_2] — Sales Teammate",
       "role": "Sales Teammate",
+      "badgeColor": "#EA580C",
       "glbModelId": "char_sales_01",
       "anchorId": "pm_workstation",
       "secretRef": "KEY_NPC_FAST",

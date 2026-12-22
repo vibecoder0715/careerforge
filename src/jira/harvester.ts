@@ -95,7 +95,8 @@ export async function harvestJira(opts: { projectKey?: string; issueKeys?: strin
   // Most recently updated work first: that is the live workflow, not the project's oldest tickets.
   // Issue keys are restricted to the one project the build is tied to, so a build's visibility
   // check (Browse on that project) covers every issue it contains.
-  const jql = keys.length ? `project = "${projectKey}" AND key in (${keys.join(',')}) ORDER BY created ASC` : `project = "${projectKey}" ORDER BY updated DESC`;
+  const scopedKeys = [...new Set(keys)].filter((k) => k.split('-')[0] === projectKey);
+  const jql = scopedKeys.length ? `project = "${projectKey}" AND key in (${scopedKeys.join(',')}) ORDER BY created ASC` : `project = "${projectKey}" ORDER BY updated DESC`;
   const max = Math.min(50, opts.maxIssues ?? 30);
 
   const project = await jiraJson<{ key: string; name?: string; lead?: JiraUser }>(await api.asUser().requestJira(route`/rest/api/3/project/${projectKey}`, { headers: { Accept: 'application/json' } }));

@@ -83,8 +83,10 @@ export function OSDesktopShell({ store, cartridge, onClose, talkTo, onSlide, lau
         if (existing) return ws.map((w) => (w.id === existing.id ? { ...w, arg: arg ?? w.arg, argNonce: arg !== undefined ? w.argNonce + 1 : w.argNonce, min: false, z: z.current } : w));
         const b = bounds();
         const def = OS_APPS[app];
-        const w = Math.min(def.w, b.width - leftInset - 24);
-        const h = Math.min(def.h, b.height - topInset - bottomInset - 24);
+        const maxW = Math.max(280, b.width - leftInset - 24);
+        const maxH = Math.max(200, b.height - topInset - bottomInset - 24);
+        const w = Math.min(def.w, maxW);
+        const h = Math.min(def.h, maxH);
         const off = (ws.length % 6) * 26;
         return [...ws, { id: `w_${app}`, app, arg, argNonce: 0, title: def.title, x: leftInset + Math.max(12, Math.min(90 + off, b.width - w - 12)), y: topInset + Math.max(10, Math.min(30 + off, b.height - h - bottomInset - 10)), w, h, z: z.current, min: false, max: false }];
       });
@@ -120,25 +122,30 @@ export function OSDesktopShell({ store, cartridge, onClose, talkTo, onSlide, lau
     return () => (window.removeEventListener('pointermove', move), window.removeEventListener('pointerup', up));
   }, [topInset, bottomInset]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Keep every window reachable when the iframe shrinks (windows were only clamped while dragging).
+  // Keep every window reachable when the iframe shrinks or when returning from the 3D stage.
+  const clampWindows = useCallback(() => {
+    const b = bounds();
+    // The hidden desktop (display:none behind the 3D office) measures 0x0: clamping would crush every window.
+    if (!b.width || !b.height) return;
+    setWins((ws) =>
+      ws.map((w) => {
+        const width = Math.min(w.w, Math.max(280, b.width - leftInset - 12));
+        const height = Math.min(w.h, Math.max(200, b.height - topInset - bottomInset - 12));
+        const x = Math.max(leftInset, Math.min(w.x, b.width - 120));
+        const y = Math.max(topInset, Math.min(w.y, b.height - bottomInset - 60));
+        return x === w.x && y === w.y && width === w.w && height === w.h ? w : { ...w, x, y, w: width, h: height };
+      }),
+    );
+  }, [leftInset, topInset, bottomInset]);
+
   useEffect(() => {
-    const clamp = () => {
-      const b = bounds();
-      // The hidden desktop (display:none behind the 3D office) measures 0x0: clamping would crush every window.
-      if (!b.width || !b.height) return;
-      setWins((ws) =>
-        ws.map((w) => {
-          const width = Math.min(w.w, Math.max(340, b.width - leftInset - 12));
-          const height = Math.min(w.h, Math.max(240, b.height - topInset - bottomInset - 12));
-          const x = Math.max(leftInset, Math.min(w.x, b.width - 120));
-          const y = Math.max(topInset, Math.min(w.y, b.height - bottomInset - 60));
-          return x === w.x && y === w.y && width === w.w && height === w.h ? w : { ...w, x, y, w: width, h: height };
-        }),
-      );
-    };
-    window.addEventListener('resize', clamp);
-    return () => window.removeEventListener('resize', clamp);
-  }, [leftInset, topInset, bottomInset]); // eslint-disable-line react-hooks/exhaustive-deps
+    window.addEventListener('resize', clampWindows);
+    return () => window.removeEventListener('resize', clampWindows);
+  }, [clampWindows]);
+
+  useEffect(() => {
+    if (active) clampWindows();
+  }, [active, clampWindows]);
 
   const startDrag = (e: React.PointerEvent, w: Win, mode: 'move' | 'resize') => {
     if (w.max) return;

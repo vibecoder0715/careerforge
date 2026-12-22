@@ -209,7 +209,7 @@
     },
     "soc_engineering_pod_v1": {
       "label": "SOC / engineering pod",
-      "procedural": { "width": 11, "depth": 9, "height": 3.2, "floor": "textures/laminate_floor_03_diff.jpg", "floorRepeat": [5, 4], "floorTint": "#9aa3ad", "wallColor": "#2b323c", "ceilingColor": "#1f252d", "panelColor": "#d8ecff" },
+      "procedural": { "width": 11, "depth": 9, "height": 3.2, "floor": "textures/laminate_floor_03_diff.jpg", "floorRepeat": [5, 4], "floorTint": "#162238", "wallColor": "#1E293B", "ceilingColor": "#0F172A", "panelColor": "#38BDF8" },
       "lighting": "soc",
       "spawn": [0, 2.6], "spawnYaw": 0,
       "fixtures": [
@@ -235,7 +235,7 @@
     },
     "engineering_lab_bay_v1": {
       "label": "Engineering lab bay (electronics bench + CAD)",
-      "procedural": { "width": 11, "depth": 9, "height": 3.4, "floor": "textures/laminate_floor_03_diff.jpg", "floorRepeat": [5, 4], "floorTint": "#b9bec4", "wallColor": "#dfe3e6", "ceilingColor": "#e8ebed", "panelColor": "#ffffff" },
+      "procedural": { "width": 11, "depth": 9, "height": 3.4, "floor": "textures/laminate_floor_03_diff.jpg", "floorRepeat": [5, 4], "floorTint": "#DBEAFE", "wallColor": "#FFF7ED", "ceilingColor": "#FFEDD5", "panelColor": "#FED7AA" },
       "lighting": "lab",
       "spawn": [0, 2.8], "spawnYaw": 0,
       "fixtures": [
@@ -261,7 +261,7 @@
     },
     "wet_research_lab_v1": {
       "label": "Wet research lab (chemistry & biology)",
-      "procedural": { "width": 11, "depth": 9, "height": 3.3, "floor": "textures/marble_01_diff.jpg", "floorRepeat": [5, 4], "floorTint": "#dde7e5", "wallColor": "#f1f5f4", "ceilingColor": "#e6ecee", "panelColor": "#f4fbff" },
+      "procedural": { "width": 11, "depth": 9, "height": 3.3, "floor": "textures/marble_01_diff.jpg", "floorRepeat": [5, 4], "floorTint": "#CCFBF1", "wallColor": "#F0FDFA", "ceilingColor": "#E0F2FE", "panelColor": "#A5F3FC" },
       "lighting": "lab",
       "spawn": [0, 2.9], "spawnYaw": 0,
       "fixtures": [
@@ -287,7 +287,7 @@
     },
     "factory_floor_warehouse_v1": {
       "label": "Factory floor & warehouse dock",
-      "procedural": { "width": 16, "depth": 12, "height": 5.0, "floor": "textures/laminate_floor_03_diff.jpg", "floorRepeat": [8, 6], "floorTint": "#8f9296", "wallColor": "#c9ccd0", "ceilingColor": "#9da2a8", "panelColor": "#fffbe8" },
+      "procedural": { "width": 16, "depth": 12, "height": 5.0, "floor": "textures/laminate_floor_03_diff.jpg", "floorRepeat": [8, 6], "floorTint": "#CBD5E1", "wallColor": "#FEF3C7", "ceilingColor": "#1E3A8A", "panelColor": "#FDE68A" },
       "lighting": "industrial",
       "spawn": [0, 4.2], "spawnYaw": 0,
       "fixtures": [
@@ -313,7 +313,7 @@
     },
     "hospital_ward_bay_v1": {
       "label": "Hospital ward bay with nurse station",
-      "procedural": { "width": 12, "depth": 10, "height": 3.05, "floor": "textures/marble_01_diff.jpg", "floorRepeat": [6, 5], "floorTint": "#dde7e5", "wallColor": "#eef3f2", "ceilingColor": "#e6ecee", "panelColor": "#f4fbff" },
+      "procedural": { "width": 12, "depth": 10, "height": 3.05, "floor": "textures/marble_01_diff.jpg", "floorRepeat": [6, 5], "floorTint": "#D1FAE5", "wallColor": "#E0F2FE", "ceilingColor": "#BAE6FD", "panelColor": "#CFFAFE" },
       "lighting": "clinical",
       "spawn": [0.6, 3.4], "spawnYaw": 0,
       "fixtures": [
@@ -341,7 +341,7 @@
     },
     "clinical_exam_room_v1": {
       "label": "Clinical exam room with EHR workstation",
-      "procedural": { "width": 9, "depth": 8, "height": 3.05, "floor": "textures/marble_01_diff.jpg", "floorRepeat": [4, 4], "floorTint": "#e2ebe9", "wallColor": "#eef3f2", "ceilingColor": "#e6ecee", "panelColor": "#f4fbff" },
+      "procedural": { "width": 9, "depth": 8, "height": 3.05, "floor": "textures/marble_01_diff.jpg", "floorRepeat": [4, 4], "floorTint": "#BAE6FD", "wallColor": "#E0F2FE", "ceilingColor": "#DBEAFE", "panelColor": "#CCFBF1" },
       "lighting": "clinical",
       "spawn": [0.4, 2.6], "spawnYaw": 0,
       "fixtures": [
@@ -369,7 +369,7 @@
     },
     "surgical_suite_v1": {
       "label": "Operating room suite",
-      "procedural": { "width": 8.2, "depth": 11.9, "height": 3.05, "floor": "textures/marble_01_diff.jpg", "floorRepeat": [5, 7], "floorTint": "#dde7e5", "wallColor": "#eef3f2", "ceilingColor": "#e6ecee", "panelColor": "#f4fbff" },
+      "procedural": { "width": 8.2, "depth": 11.9, "height": 3.05, "floor": "textures/marble_01_diff.jpg", "floorRepeat": [5, 7], "floorTint": "#BAE6FD", "wallColor": "#E0F2FE", "ceilingColor": "#DBEAFE", "panelColor": "#99F6E4" },
       "lighting": "clinical",
       "spawn": [0, 4.6], "spawnYaw": 0,
       "fixtures": [

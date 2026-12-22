@@ -16,7 +16,10 @@ export const SECRET_PATTERNS: SecretPattern[] = [
   { name: 'aws_access_key', re: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g },
   { name: 'github_token', re: /\bgh[pousr]_[A-Za-z0-9]{30,}\b/g },
   { name: 'slack_token', re: /\bxox[abprs]-[A-Za-z0-9-]{10,}\b/g },
-  { name: 'elevenlabs_key', re: /\bsk_[a-f0-9]{40,}\b/g },
+  { name: 'atlassian_api_token', re: /\bATATT3x[A-Za-z0-9_\-=]{20,}/g },
+  { name: 'tripo_api_key', re: /\btsk_[A-Za-z0-9_\-]{20,}/g },
+  { name: 'meshy_api_key', re: /\bmsy_[A-Za-z0-9_\-]{20,}/g },
+  { name: 'elevenlabs_key', re: /\bsk_[A-Za-z0-9]{40,}/g },
   { name: 'credential_uri', re: /\b(?:https?|HTTPS?|postgres(?:ql)?|POSTGRES(?:QL)?|mysql|MYSQL|mariadb|mongodb(?:\+srv)?|rediss?|amqps?|ftps?|sftp):\/\/[^/\s:@]*:[^/\s@]{3,}@[^\s<>"')\]]+/g },
   { name: 'private_key_block', re: /-----BEGIN [A-Z ]*PRIVATE KEY-----/g },
 ];

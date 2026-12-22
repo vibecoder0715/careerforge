@@ -2,10 +2,12 @@
 // drawSlideToCanvas): the active presenter slide or the workstation's current app is mirrored onto
 // the cartridge's screenMountPropId every time it changes.
 
+export type ScreenPalette = { primary: string; secondary: string; accent: string };
+
 export type ScreenContent =
-  | { kind: 'slide'; deckTitle: string; heading: string; bullets: string[]; index: number; total: number }
-  | { kind: 'desktop'; skin: string; title: string; lines: string[] }
-  | { kind: 'idle'; label: string };
+  | { kind: 'slide'; deckTitle: string; heading: string; bullets: string[]; index: number; total: number; palette?: ScreenPalette }
+  | { kind: 'desktop'; skin: string; title: string; lines: string[]; palette?: ScreenPalette }
+  | { kind: 'idle'; label: string; palette?: ScreenPalette };
 
 const SKIN_BG: Record<string, [string, string]> = {
   windows: ['#1e3a8a', '#0b1636'],
@@ -33,42 +35,48 @@ export function drawScreen(canvas: HTMLCanvasElement, content: ScreenContent): v
   if (!ctx) return;
   const W = canvas.width;
   const H = canvas.height;
+  const pal = content.palette ?? { primary: '#2563EB', secondary: '#059669', accent: '#EA580C' };
   if (content.kind === 'slide') {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(0, 0, W, 10);
-    ctx.fillStyle = '#66371F';
-    ctx.font = '600 22px Inter, sans-serif';
-    ctx.fillText(content.deckTitle.slice(0, 60), 56, 58);
+    ctx.fillStyle = pal.primary;
+    ctx.fillRect(0, 0, W, 16);
+    ctx.fillStyle = pal.accent;
+    ctx.fillRect(0, 16, W, 4);
+    ctx.fillStyle = pal.primary;
+    ctx.font = '700 22px Inter, sans-serif';
+    ctx.fillText(content.deckTitle.slice(0, 60), 56, 62);
     ctx.fillStyle = '#111111';
     ctx.font = '700 52px "Source Serif 4", Georgia, serif';
-    let y = 140;
+    let y = 142;
     for (const l of wrap(ctx, content.heading, W - 112).slice(0, 2)) {
       ctx.fillText(l, 56, y);
       y += 62;
     }
     ctx.font = '32px Inter, sans-serif';
-    ctx.fillStyle = '#262626';
     y += 10;
-    for (const b of content.bullets.slice(0, 5)) {
+    content.bullets.slice(0, 5).forEach((b, idx) => {
       const lines = wrap(ctx, b, W - 160);
+      ctx.fillStyle = idx % 2 === 0 ? pal.secondary : pal.accent;
       ctx.beginPath();
-      ctx.arc(70, y - 11, 6, 0, Math.PI * 2);
+      ctx.arc(70, y - 11, 7, 0, Math.PI * 2);
       ctx.fill();
+      ctx.fillStyle = '#1f2937';
       for (const l of lines.slice(0, 2)) {
         ctx.fillText(l, 92, y);
         y += 42;
       }
       y += 10;
-    }
-    ctx.fillStyle = '#737373';
-    ctx.font = '20px "JetBrains Mono", monospace';
-    ctx.fillText(`${content.index + 1} / ${content.total}`, W - 110, H - 30);
+    });
+    ctx.fillStyle = pal.secondary;
+    ctx.fillRect(0, H - 6, W, 6);
+    ctx.fillStyle = pal.primary;
+    ctx.font = '600 20px "JetBrains Mono", monospace';
+    ctx.fillText(`${content.index + 1} / ${content.total}`, W - 110, H - 24);
     return;
   }
   if (content.kind === 'desktop') {
-    const [a, b] = SKIN_BG[content.skin] ?? SKIN_BG.windows!;
+    const [a, b] = SKIN_BG[content.skin] ?? [pal.primary, pal.secondary];
     const g = ctx.createLinearGradient(0, 0, W, H);
     g.addColorStop(0, a);
     g.addColorStop(1, b);
@@ -78,27 +86,39 @@ export function drawScreen(canvas: HTMLCanvasElement, content: ScreenContent): v
     ctx.beginPath();
     ctx.roundRect(70, 60, W - 140, H - 150, 14);
     ctx.fill();
-    ctx.fillStyle = '#e8eaef';
-    ctx.fillRect(70, 60, W - 140, 46);
+    ctx.fillStyle = pal.primary;
+    ctx.fillRect(70, 60, W - 140, 10);
+    ctx.fillStyle = pal.accent;
+    ctx.fillRect(70, 70, 10, H - 160);
     ctx.fillStyle = '#111';
     ctx.font = '600 24px Inter, sans-serif';
-    ctx.fillText(content.title.slice(0, 54), 96, 92);
+    ctx.fillText(content.title.slice(0, 54), 100, 106);
     ctx.font = '22px "JetBrains Mono", monospace';
-    ctx.fillStyle = '#333';
-    let y = 150;
+    ctx.fillStyle = '#1f2937';
+    let y = 158;
     for (const line of content.lines.slice(0, 9)) {
-      ctx.fillText(line.slice(0, 64), 100, y);
+      ctx.fillText(line.slice(0, 64), 104, y);
       y += 34;
     }
-    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillStyle = pal.primary;
     ctx.fillRect(0, H - 54, W, 54);
     return;
   }
-  ctx.fillStyle = '#0b0d12';
+  const ig = ctx.createLinearGradient(0, 0, W, H);
+  ig.addColorStop(0, pal.primary);
+  ig.addColorStop(0.55, '#0f172a');
+  ig.addColorStop(1, pal.secondary);
+  ctx.fillStyle = ig;
   ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = '#9ca3af';
-  ctx.font = '600 30px Inter, sans-serif';
+  ctx.fillStyle = 'rgba(11, 13, 18, 0.55)';
+  ctx.fillRect(36, 36, W - 72, H - 72);
+  ctx.fillStyle = pal.accent;
+  ctx.fillRect(36, 36, W - 72, 10);
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 34px Inter, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(content.label, W / 2, H / 2);
+  const idleLines = wrap(ctx, content.label, W - 140).slice(0, 3);
+  const startY = H / 2 - ((idleLines.length - 1) * 44) / 2;
+  idleLines.forEach((l, idx) => ctx.fillText(l, W / 2, startY + idx * 44));
   ctx.textAlign = 'start';
 }

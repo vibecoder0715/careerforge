@@ -16,7 +16,15 @@
       "counter_menu_board",
       "office_phone"
     ],
-    "screenMountPropId": "pos_register_terminal"
+    "screenMountPropId": "pos_register_terminal",
+    "colorPalette": {
+      "primary": "#E11D48",
+      "secondary": "#0D9488",
+      "accent": "#D97706",
+      "wallTint": "#FFF1F2",
+      "floorTint": "#FEF3C7",
+      "ambientTint": "#FFE4E6"
+    }
   },
   "osProfile": {
     "skin": "windows",
@@ -95,7 +103,8 @@
           "intentKeyword": "help",
           "reply": "I appreciate your patience! Can you also tell me about the combo promo on the stand?"
         }
-      ]
+      ],
+      "badgeColor": "#059669"
     }
   ],
   "tasks": [

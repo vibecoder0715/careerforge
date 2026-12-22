@@ -16,7 +16,15 @@
       "whiteboard",
       "office_phone"
     ],
-    "screenMountPropId": "boardroom_projector"
+    "screenMountPropId": "boardroom_projector",
+    "colorPalette": {
+      "primary": "#7C3AED",
+      "secondary": "#0891B2",
+      "accent": "#EA580C",
+      "wallTint": "#F5F3FF",
+      "floorTint": "#CFFAFE",
+      "ambientTint": "#EDE9FE"
+    }
   },
   "osProfile": {
     "skin": "ubuntu",
@@ -120,7 +128,8 @@
           "intentKeyword": "422",
           "reply": "Good diagnosis on the 422 schema mismatch. Patch transform_mapper.json and walk us through the demo."
         }
-      ]
+      ],
+      "badgeColor": "#059669"
     }
   ],
   "tasks": [

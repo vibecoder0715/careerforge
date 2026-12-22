@@ -17,7 +17,15 @@
       "stethoscope_prop",
       "office_phone"
     ],
-    "screenMountPropId": "vitals_wall_monitor"
+    "screenMountPropId": "vitals_wall_monitor",
+    "colorPalette": {
+      "primary": "#0284C7",
+      "secondary": "#0D9488",
+      "accent": "#F97316",
+      "wallTint": "#E0F2FE",
+      "floorTint": "#BAE6FD",
+      "ambientTint": "#DBEAFE"
+    }
   },
   "osProfile": {
     "skin": "windows",
@@ -121,7 +129,8 @@
           "intentKeyword": "plan",
           "reply": "Make sure the SOAP note is saved and MED-101 is moved to In Review."
         }
-      ]
+      ],
+      "badgeColor": "#059669"
     }
   ],
   "tasks": [

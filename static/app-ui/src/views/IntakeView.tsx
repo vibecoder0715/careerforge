@@ -35,6 +35,7 @@ export function IntakeView({ state, refresh, navigate, scrub, setScrub, onPlay }
   const [projects, setProjects] = useState<Array<{ key: string; name: string }> | null>(null);
   const [projectKey, setProjectKey] = useState<string>(state.projectKey ?? '');
   const [issues, setIssues] = useState<Array<{ key: string; summary: string; type?: string; status?: string }>>([]);
+  const [loadingIssues, setLoadingIssues] = useState(false);
   const [picked, setPicked] = useState<string[]>(state.issueKey ? [state.issueKey] : []);
   const [sops, setSops] = useState<Sop[]>([]);
   const [embedUrl, setEmbedUrl] = useState('');
@@ -59,9 +60,17 @@ export function IntakeView({ state, refresh, navigate, scrub, setScrub, onPlay }
   }, []);
 
   useEffect(() => {
-    if (!inForge || !projectKey) return setIssues([]);
+    if (!inForge || !projectKey) {
+      setIssues([]);
+      setLoadingIssues(false);
+      return;
+    }
     let live = true;
-    call<typeof issues>('listIssues', { projectKey }).then((r) => live && setIssues(r)).catch(() => live && setIssues([]));
+    setLoadingIssues(true);
+    call<typeof issues>('listIssues', { projectKey })
+      .then((r) => live && setIssues(r))
+      .catch(() => live && setIssues([]))
+      .finally(() => live && setLoadingIssues(false));
     return () => {
       live = false;
     };
@@ -123,17 +132,22 @@ export function IntakeView({ state, refresh, navigate, scrub, setScrub, onPlay }
   };
 
   async function addFiles(files: FileList | File[]) {
+    const incoming = Array.from(files);
     const out: Sop[] = [];
     const rejected: string[] = [];
-    for (const f of Array.from(files).slice(0, 5)) {
+    for (const f of incoming.slice(0, 5)) {
       if (!/\.(md|markdown|txt)$/i.test(f.name) || f.size > 256_000) {
         rejected.push(f.name);
         continue;
       }
       out.push({ name: f.name.slice(0, 80), text: (await f.text()).slice(0, MAX_SOP_CHARS) });
     }
-    setSops((s) => [...s.filter((x) => !out.some((o) => o.name === x.name)), ...out].slice(0, 5));
-    if (rejected.length) setMsg({ kind: 'warn', text: `Skipped ${rejected.join(', ')}. Only .md and .txt files up to 250 KB are read.` });
+    const combined = [...sops.filter((x) => !out.some((o) => o.name === x.name)), ...out];
+    const overCap = incoming.length > 5 || combined.length > 5;
+    setSops(combined.slice(0, 5));
+    if (rejected.length && overCap) setMsg({ kind: 'warn', text: `Skipped ${rejected.join(', ')} (.md/.txt <= 250 KB only) and kept the 5-file SOP limit.` });
+    else if (rejected.length) setMsg({ kind: 'warn', text: `Skipped ${rejected.join(', ')}. Only .md and .txt files up to 250 KB are read.` });
+    else if (overCap) setMsg({ kind: 'warn', text: 'Kept the first 5 SOP files (5-file limit).' });
   }
 
   function toggleMic() {
@@ -247,7 +261,7 @@ export function IntakeView({ state, refresh, navigate, scrub, setScrub, onPlay }
             </div>
             {projectKey && (
               <div className="issue-list" role="group" aria-label="Issues to include">
-                {issues.length === 0 && <p className="text-tertiary">No open issues found. The whole project will be read.</p>}
+                {loadingIssues ? <p className="text-tertiary">Loading issues…</p> : issues.length === 0 ? <p className="text-tertiary">No open issues found. The whole project will be read.</p> : null}
                 {issues.map((i) => (
                   <label key={i.key} className={`issue-row ${picked.includes(i.key) ? 'picked' : ''}`}>
                     <input type="checkbox" checked={picked.includes(i.key)} onChange={(e) => setPicked((p) => (e.target.checked ? [...p, i.key].slice(0, 25) : p.filter((k) => k !== i.key)))} />

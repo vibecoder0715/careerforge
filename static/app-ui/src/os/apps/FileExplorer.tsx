@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Folder, FileText, FileSpreadsheet, FileJson, FilePlus, Pencil, Trash2, Lock, ChevronRight } from 'lucide-react';
 import { useSim } from '../vfsStore';
 import { appForPath, basename, dirname, type AppProps } from './common';
 
 const iconFor = (path: string) => (/\.csv$/i.test(path) ? <FileSpreadsheet size={15} /> : /\.json$/i.test(path) ? <FileJson size={15} /> : <FileText size={15} />);
+const NAME_RE = /^[\w.\- ]{1,60}$/;
 
 export function FileExplorer({ store, open, setTitle }: AppProps) {
   const files = useSim(store, (s) => s.files);
@@ -23,6 +24,10 @@ export function FileExplorer({ store, open, setTitle }: AppProps) {
     return first ? dirname(first) : store.home;
   });
   const [msg, setMsg] = useState('');
+  const [dialog, setDialog] = useState<{ mode: 'create'; value: string } | { mode: 'rename'; path: string; value: string } | null>(null);
+  const msgTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (msgTimer.current) clearTimeout(msgTimer.current); }, []);
+
   const entries = useMemo(() => {
     const subdirs = folders.filter((f) => dirname(f) === cwd && f !== cwd);
     const here = Object.values(files).map((f, i) => ({ f, i })).filter(({ f }) => dirname(f.path) === cwd).sort((a, b) => a.f.path.localeCompare(b.f.path) || a.i - b.i).map(({ f }) => f);
@@ -32,22 +37,29 @@ export function FileExplorer({ store, open, setTitle }: AppProps) {
 
   const notify = (t: string) => {
     setMsg(t);
-    setTimeout(() => setMsg(''), 2600);
+    if (msgTimer.current) clearTimeout(msgTimer.current);
+    msgTimer.current = setTimeout(() => setMsg(''), 2600);
   };
-  const create = () => {
-    const name = window.prompt('New file name (e.g. notes.md or data.csv)', 'notes.md');
-    if (!name || !/^[\w.\- ]{1,60}$/.test(name)) return name && notify('Use letters, numbers, dots, dashes or spaces.');
-    const path = `${cwd === '/' ? '' : cwd}/${name}`;
-    if (files[path]) return notify('That file already exists.');
-    store.saveFile(path, '');
-    open(appForPath(path), path);
-  };
-  const rename = (path: string) => {
-    const name = window.prompt('Rename to', basename(path));
-    if (!name || name === basename(path)) return;
-    if (!/^[\w.\- ]{1,60}$/.test(name) || name.startsWith('.')) return notify('Use letters, numbers, dots, dashes or spaces.');
-    const r = store.renameFile(path, `${dirname(path) === '/' ? '' : dirname(path)}/${name}`);
-    if (!r.ok) notify(r.error ?? 'Rename failed');
+  const submitDialog = () => {
+    if (!dialog) return;
+    const name = dialog.value.trim();
+    if (!name || name.startsWith('.') || !NAME_RE.test(name)) {
+      return notify('Use 1-60 letters, numbers, dots, dashes or spaces (cannot start with a dot).');
+    }
+    if (dialog.mode === 'create') {
+      const path = `${cwd === '/' ? '' : cwd}/${name}`;
+      if (files[path]) return notify('That file already exists.');
+      const r = store.saveFile(path, '');
+      if (!r.ok) return notify(r.error ?? 'Create failed');
+      setDialog(null);
+      open(appForPath(path), path);
+      return;
+    }
+    if (name === basename(dialog.path)) return setDialog(null);
+    const target = `${dirname(dialog.path) === '/' ? '' : dirname(dialog.path)}/${name}`;
+    const r = store.renameFile(dialog.path, target);
+    if (!r.ok) return notify(r.error ?? 'Rename failed');
+    setDialog(null);
   };
   const remove = (path: string) => {
     const r = store.deleteFile(path);
@@ -74,10 +86,25 @@ export function FileExplorer({ store, open, setTitle }: AppProps) {
               </span>
             ))}
           </div>
-          <button className="os-btn" onClick={create}>
+          <button className="os-btn" onClick={() => setDialog({ mode: 'create', value: 'notes.md' })}>
             <FilePlus size={14} /> New file
           </button>
         </div>
+        {dialog && (
+          <form className="explorer-inline-form" onSubmit={(e) => (e.preventDefault(), submitDialog())}>
+            <label htmlFor="explorer-name-input">{dialog.mode === 'create' ? 'New file:' : `Rename ${basename(dialog.path)}:`}</label>
+            <input
+              id="explorer-name-input"
+              autoFocus
+              value={dialog.value}
+              onChange={(e) => setDialog((d) => (d ? { ...d, value: e.target.value } : null))}
+              onKeyDown={(e) => e.key === 'Escape' && setDialog(null)}
+              placeholder="notes.md"
+            />
+            <button type="submit" className="os-btn primary">{dialog.mode === 'create' ? 'Create' : 'Rename'}</button>
+            <button type="button" className="os-btn" onClick={() => setDialog(null)}>Cancel</button>
+          </form>
+        )}
         {msg && <div className="os-note warn">{msg}</div>}
         <table className="explorer-table">
           <thead>
@@ -115,7 +142,7 @@ export function FileExplorer({ store, open, setTitle }: AppProps) {
                   </button>
                   {!f.seeded && (
                     <>
-                      <button className="os-icon-btn" title="Rename" onClick={() => rename(f.path)}>
+                      <button className="os-icon-btn" title="Rename" onClick={() => setDialog({ mode: 'rename', path: f.path, value: basename(f.path) })}>
                         <Pencil size={13} />
                       </button>
                       <button className="os-icon-btn" title="Delete" onClick={() => remove(f.path)}>

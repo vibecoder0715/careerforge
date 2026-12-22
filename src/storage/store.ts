@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { kvs } from '@forge/kvs';
 
 // Thin storage port. Production uses Forge KVS (site-scoped; secrets via kvs.setSecret, which is
@@ -81,6 +82,5 @@ export async function getLarge(key: string): Promise<string | undefined> {
 }
 
 export function newId(prefix: string): string {
-  const rand = Math.random().toString(36).slice(2, 8);
-  return `${prefix}_${Date.now().toString(36)}${rand}`;
+  return `${prefix}_${Date.now().toString(36)}${randomBytes(5).toString('hex')}`;
 }

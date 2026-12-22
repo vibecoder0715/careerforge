@@ -17,7 +17,15 @@
       "desk_laptop",
       "office_phone"
     ],
-    "screenMountPropId": "bedside_vitals_monitor"
+    "screenMountPropId": "bedside_vitals_monitor",
+    "colorPalette": {
+      "primary": "#0369A1",
+      "secondary": "#10B981",
+      "accent": "#DB2777",
+      "wallTint": "#E0F2FE",
+      "floorTint": "#D1FAE5",
+      "ambientTint": "#E0F2FE"
+    }
   },
   "osProfile": {
     "skin": "windows",
@@ -104,7 +112,8 @@
           "intentKeyword": "sbar",
           "reply": "Make sure BP 88/54, SpO2 91%, and the Metoprolol hold are documented in PATIENT_2_SBAR.md."
         }
-      ]
+      ],
+      "badgeColor": "#059669"
     }
   ],
   "tasks": [

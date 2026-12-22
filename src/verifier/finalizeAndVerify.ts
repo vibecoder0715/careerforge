@@ -10,6 +10,7 @@ import { findSecrets } from '../shared/secretPatterns';
 import { rescanForPii } from '../privacy/piiRescanner';
 import { verifyTaskDag } from './dagVerifier';
 import { runBrain3dProbe, type ProbeSummary } from './brain3dProbe';
+import { validateColorPalette } from '../shared/colorPalette';
 import { MAX_LLM_FALLBACKS, MAX_TTS_FALLBACKS, PROVIDER_CAPABILITY, allSlots, providersFor, type Capability } from '../vault/secretVault';
 import { newId, store } from '../storage/store';
 import { appendFeed, type FeedVisibility } from '../mcp/feed';
@@ -33,6 +34,7 @@ export interface CartridgeIndexEntry {
   domainPack: string;
   skin: string;
   roomGlbId: string;
+  colorPalette?: { primary: string; secondary: string; accent: string };
   gradingMode: string;
   sourceIssueKeys: string[];
   draftId: string;
@@ -95,6 +97,7 @@ export async function checkAssetIntegrity(cartridge: unknown): Promise<VerifierE
   });
   // Gate 2 always checks the evaluator key (a missing one is reported, not skipped).
   errors.push(...(await secretRefErrors(npcs, c.evaluatorConfig ?? {})));
+  errors.push(...validateColorPalette(c.world, npcs).map((v) => ({ gate: 'ASSET_INTEGRITY' as const, ...v })));
   const embed = c.osProfile?.presentationDeck?.embedUrl;
   if (embed !== undefined && !isWhitelistedEmbed(String(embed))) e('osProfile.presentationDeck.embedUrl', 'NON_WHITELISTED_EMBED', 'Use an https URL on www.canva.com, canva.com, docs.google.com or view.officeapps.live.com, or omit embedUrl to use fallbackSlides.');
   const paths = new Set(declaredVfsPaths(c));
@@ -343,6 +346,11 @@ export async function finalizeAndVerify(input: { draftId?: string; cartridgeJson
       domainPack: cartridge.domainPack,
       skin: cartridge.osProfile.skin,
       roomGlbId: cartridge.world.roomGlbId,
+      colorPalette: {
+        primary: cartridge.world.colorPalette.primary,
+        secondary: cartridge.world.colorPalette.secondary,
+        accent: cartridge.world.colorPalette.accent,
+      },
       gradingMode: cartridge.evaluatorConfig.gradingMode,
       sourceIssueKeys: cartridge.sourceIssueKeys.slice(0, 10),
       draftId,

@@ -20,7 +20,7 @@ import { fetchGeneratedAssetChunk, refreshPendingAssets } from './mcp/assetGen3d
 import { catalogSummary } from './catalog/glbCatalog';
 import { deleteVaultSecret, listSecretVarNames, saveVaultSecret, setVaultModel } from './vault/secretVault';
 import { cartridgeAccess, compiledEntry, getCartridge, listCartridges, type CartridgeAccess } from './runtime/cartridgeRegistry';
-import { UNKNOWN_ACCOUNT, callerFromContext, ownedBy } from './identity';
+import { UNKNOWN_ACCOUNT, callerFromContext, cloudIdFromContext, ownedBy } from './identity';
 import { npcRespond, ttsSynthesize } from './runtime/npcBridge';
 import { evaluateAttempt } from './runtime/aiEvaluator';
 import { compileFromIR } from './compiler/irCompiler';
@@ -35,11 +35,12 @@ import type { OsSkin, SimulationCartridge } from './types/cartridge';
 // ── Forge action handlers (rovo:mcp tools + rovo:agent actions) ─────────────────────────────────
 // Forge calls actions as (payload, context). The caller's accountId comes only from the platform
 // context (context.principal.accountId), never from the LLM-supplied payload.
-function guard<T>(name: string, fn: (p: ActionPayload, caller: string | undefined) => Promise<T>) {
+function guard<T>(name: string, fn: (p: ActionPayload, caller: string | undefined, cloudId: string | undefined) => Promise<T>) {
   return async (payload: ActionPayload, context?: unknown) => {
     const caller = callerFromContext(context);
+    const cloudId = cloudIdFromContext(context);
     try {
-      return await fn(payload ?? {}, caller);
+      return await fn(payload ?? {}, caller, cloudId);
     } catch (e) {
       const message = redactSecrets(String((e as Error)?.message ?? e)).slice(0, 400);
       await appendFeed({ kind: 'mcp_call', title: `${name} error`, status: 'error', detail: message, restricted: true, ...(caller ? { ownerAccountId: caller } : {}) });
@@ -292,8 +293,9 @@ define('evaluateAttempt', async ({ payload, context }) => {
   const dialogue = Array.isArray(payload?.dialogue) ? payload.dialogue.slice(-40) : [];
   const durationSec = Math.min(Number(payload?.durationSec) || 0, serverElapsedSec);
   let card: Scorecard;
+  const draftId = (await compiledEntry(c.id))?.draftId || undefined;
   try {
-    card = await evaluateAttempt({ cartridge: c, stateMap, eventLog: eventLog as never, transcript: textOrUndefined(payload?.transcript, 8000), dialogue, durationSec, ownerAccountId: owner });
+    card = await evaluateAttempt({ cartridge: c, stateMap, eventLog: eventLog as never, transcript: textOrUndefined(payload?.transcript, 8000), dialogue, durationSec, ownerAccountId: owner, draftId });
   } catch (e) {
     // Grading failed before a scorecard existed: give the session back so the trainee can retry.
     await store().set(`play:${owner}`, session).catch(() => undefined);

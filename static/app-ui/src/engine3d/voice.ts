@@ -30,8 +30,19 @@ export function speakBrowser(text: string, profile: VoiceProfile, opts: { muted?
   return new Promise((resolve) => {
     const estimated = Math.min(16000, Math.max(1400, clean.length * 62));
     if (opts.muted || !('speechSynthesis' in window) || !clean) {
-      const t = setTimeout(resolve, opts.muted ? Math.min(4000, estimated) : 300);
-      current = { stop: () => (clearTimeout(t), resolve()) };
+      let handle: { stop: () => void };
+      const t = setTimeout(() => {
+        if (current === handle) current = null;
+        resolve();
+      }, opts.muted ? Math.min(4000, estimated) : 300);
+      handle = {
+        stop: () => {
+          clearTimeout(t);
+          if (current === handle) current = null;
+          resolve();
+        },
+      };
+      current = handle;
       return;
     }
     try {
@@ -40,12 +51,23 @@ export function speakBrowser(text: string, profile: VoiceProfile, opts: { muted?
       u.rate = profile.rate;
       const v = pickVoice(profile.preferFemale);
       if (v) u.voice = v;
-      const safety = setTimeout(resolve, estimated + 4000);
-      u.onend = u.onerror = () => {
+      let handle: { stop: () => void };
+      const done = () => {
         clearTimeout(safety);
+        if (current === handle) current = null;
         resolve();
       };
-      current = { stop: () => (clearTimeout(safety), window.speechSynthesis.cancel(), resolve()) };
+      const safety = setTimeout(done, estimated + 4000);
+      u.onend = u.onerror = done;
+      handle = {
+        stop: () => {
+          clearTimeout(safety);
+          if (current === handle) current = null;
+          window.speechSynthesis.cancel();
+          resolve();
+        },
+      };
+      current = handle;
       window.speechSynthesis.speak(u);
     } catch {
       resolve();
@@ -60,18 +82,23 @@ export function playClip(base64: string, contentType = 'audio/mpeg'): Promise<vo
       const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
       const url = URL.createObjectURL(new Blob([bytes], { type: contentType }));
       const audio = new Audio(url);
+      let handle: { stop: () => void };
       const done = () => {
         URL.revokeObjectURL(url);
+        if (current === handle) current = null;
         resolve();
       };
       audio.onended = done;
       audio.onerror = () => {
         URL.revokeObjectURL(url);
+        if (current === handle) current = null;
         reject(new Error('audio playback failed'));
       };
-      current = { stop: () => (audio.pause(), done()) };
+      handle = { stop: () => (audio.pause(), done()) };
+      current = handle;
       audio.play().catch((e) => {
         URL.revokeObjectURL(url);
+        if (current === handle) current = null;
         reject(e);
       });
     } catch (e) {

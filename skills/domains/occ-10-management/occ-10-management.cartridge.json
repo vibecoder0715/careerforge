@@ -16,7 +16,15 @@
       "conference_phone",
       "whiteboard"
     ],
-    "screenMountPropId": "boardroom_projector"
+    "screenMountPropId": "boardroom_projector",
+    "colorPalette": {
+      "primary": "#9F1239",
+      "secondary": "#1D4ED8",
+      "accent": "#B45309",
+      "wallTint": "#FDF2F8",
+      "floorTint": "#E0E7FF",
+      "ambientTint": "#FCE7F3"
+    }
   },
   "osProfile": {
     "skin": "macos",
@@ -119,7 +127,8 @@
           "intentKeyword": "75000",
           "reply": "Bringing spend to $75,000 gives us a healthy $5k contingency. Lock it in Exec_Decision_Memo.md."
         }
-      ]
+      ],
+      "badgeColor": "#059669"
     }
   ],
   "tasks": [

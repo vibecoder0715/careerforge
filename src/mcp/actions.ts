@@ -15,6 +15,7 @@ import { UNKNOWN_ACCOUNT, accountIdFrom, ownedBy } from '../identity';
 import { OS_EMITTED_EVENTS, validTriggerEvents, declaredVfsPaths, declaredEmailIds, declaredTicketKeys, declaredAlertIds } from '../shared/osContract';
 import { MAX_CARTRIDGE_BYTES, finalizeAndVerify, secretRefErrors } from '../verifier/finalizeAndVerify';
 import { verifyTaskDag } from '../verifier/dagVerifier';
+import { validateNpcColors } from '../shared/colorPalette';
 import { catalogSummary, GLB_CATALOG, generatedRegistry, isUsableGenerated } from '../catalog/glbCatalog';
 import { DOMAIN_IDS, domainTemplate, fetchTier2Contracts, getTier1Menu } from './contractLoader';
 import { generateRealistic3dAsset, refreshPendingAssets } from './assetGen3d';
@@ -126,17 +127,19 @@ export async function extractContext(opts: ExtractOptions): Promise<ScrubResult 
   return { ...result, source: raw.source, teamworkGraph: { status: raw.teamworkGraph?.status ?? 'not_requested', linkedItems: raw.teamworkGraph?.relations.length ?? 0, note: raw.teamworkGraph?.note } };
 }
 
-export async function extractJiraContextBrief(p: ActionPayload, caller?: string) {
+export async function extractJiraContextBrief(p: ActionPayload, caller?: string, cloudId?: string) {
   const i = inputsOf(p);
   const owner = await accountIdFrom(caller);
+  if (owner === UNKNOWN_ACCOUNT) {
+    return failed('draftId', 'CALLER_UNKNOWN', 'CareerForge could not identify your Atlassian account. Reconnect the MCP client with your Atlassian login and retry.');
+  }
   const res = await extractContext({
     projectKey: i.projectKey as string | undefined,
     issueKeys: i.issueKeys as string | undefined,
     useDemoWorkspace: truthy(i.useDemoWorkspace),
     supplementalText: typeof i.supplementalText === 'string' ? i.supplementalText : undefined,
-    cloudId: p?.context?.cloudId,
-    // An unknown caller still gets the brief, but the draft has no owner anyone can match.
-    ownerAccountId: owner === UNKNOWN_ACCOUNT ? `${UNKNOWN_ACCOUNT}:${Date.now()}` : owner,
+    cloudId: cloudId ?? p?.context?.cloudId,
+    ownerAccountId: owner,
   });
   // MCP response: compact IR only (no raw excerpt, no full scrubbed narrative) for token efficiency.
   return {
@@ -197,8 +200,10 @@ export async function configureOsProfile(p: ActionPayload, caller?: string) {
   const json = input.value;
   const parsed = OSProfileSchema.safeParse(json);
   const errors: VerifierError[] = parsed.success ? [] : zodErrors(parsed.error, 'osProfile');
-  // OS-level DAG checks (alert emitters) and PII rescan, batched.
-  const dag = verifyTaskDag({ osProfile: json, tasks: [{ id: 'probe', triggerEvent: 'sim:started', completionPredicate: { stateKey: 'mail:sent_count' }, successNextState: 'debrief_pass', weight: 100 }] }).filter((e) => e.path.startsWith('osProfile.phoneAlerts'));
+  // OS-level DAG checks (alert emitters and duplicate OS entries), batched.
+  const dag = verifyTaskDag({ osProfile: json, tasks: [{ id: 'probe', triggerEvent: 'sim:started', completionPredicate: { stateKey: 'mail:sent_count' }, successNextState: 'debrief_pass', weight: 100 }] }).filter(
+    (e) => e.path.startsWith('osProfile.') && e.code !== 'APP_NOT_ENABLED' && e.code !== 'PRESENTER_DISABLED',
+  );
   errors.push(...dag);
   errors.push(...(await rescanForPii(JSON.stringify(json), draftId)).map((l) => ({ gate: 'PII_RESCAN' as const, path: `osProfile.${l.path}`, code: 'PII_LEAK', fix: `Replace the raw ${l.type} (${l.maskedPreview}) with its typed alias.` })));
   const vis = draftVisibility(d.draft, d.owner);
@@ -250,6 +255,11 @@ export async function wireInobCharacters(p: ActionPayload, caller?: string) {
   const generated = new Set((await generatedRegistry()).filter((g) => isUsableGenerated(g) && g.category === 'character').map((g) => g.glbModelId));
   // Same secret rule as Gate 2 (AI keys: gemini/openai, voice keys: elevenlabs, fallback lists too).
   errors.push(...(await secretRefErrors(list)));
+  const zodMissingPaths = new Set(errors.filter((e) => e.gate === 'SCHEMA').map((e) => e.path));
+  for (const v of validateNpcColors(list)) {
+    if (v.code === 'MISSING_NPC_COLOR' && zodMissingPaths.has(v.path)) continue;
+    errors.push({ gate: 'ASSET_INTEGRITY', ...v });
+  }
   // Same rule as Gate 4: character triggers listen to OS events only.
   const events = new Set<string>(OS_EMITTED_EVENTS);
   // The room the in-Jira compiler would use for this draft, so anchors can be checked now.
