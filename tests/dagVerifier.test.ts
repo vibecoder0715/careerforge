@@ -15,8 +15,8 @@ import { compileFromIR } from '../src/compiler/irCompiler';
 import { fetchTier2Contracts, getTier1Menu } from '../src/mcp/contractLoader';
 import { appendFeed } from '../src/mcp/feed';
 import { resolverHandler } from '../src/index';
-import salesSample from '../src/samples/sample-sales-cartridge.json';
-import analystSample from '../src/samples/sample-analyst-cartridge.json';
+import salesSample from './fixtures/sample-sales-cartridge.json';
+import analystSample from './fixtures/sample-analyst-cartridge.json';
 
 const domainsDir = path.resolve(__dirname, '../skills/domains');
 const TEMPLATE_IDS = [

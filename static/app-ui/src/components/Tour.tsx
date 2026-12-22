@@ -11,8 +11,7 @@ export interface TourStep {
 
 /** Pointer walkthrough of the important controls. Next / Cancel, Enter or Right arrow = Next, Esc = Cancel. */
 export const TOUR: TourStep[] = [
-  { target: 'load-sample', page: 'intake', title: 'Load the sample workspace', text: 'Creates a demo ACME project full of fake names, clients and keys, so you can test everything without touching real Jira data.' },
-  { target: 'jira-picker', page: 'intake', title: 'Or pick your own Jira work', text: 'Choose a project and the issues that describe the job. Add an SOP file or a Canva link if you have one.' },
+  { target: 'jira-picker', page: 'intake', title: 'Pick your Jira work', text: 'Choose a project and the issues that describe the job. Add an SOP file or a Canva link if you have one.' },
   { target: 'run-scrub', page: 'intake', title: 'Scrub and extract', text: 'Replaces every person, client, email, host and secret with a typed alias before any AI sees it.' },
   { target: 'copy-mcp-prompt', page: 'intake', title: 'Build with your own agent', text: 'Copies a prompt for Kiro, Claude Code, Cursor or Antigravity. The agent builds through the CareerForge MCP tools.' },
   { target: 'alias-diff', page: 'privacy', title: 'Raw vs aliased', text: 'Only you see the raw text. The AI only ever receives the aliased side.' },
@@ -20,7 +19,7 @@ export const TOUR: TourStep[] = [
   { target: 'status-card', page: 'feed', title: 'Live build status', text: 'What the agent is doing now, and whether the last build passed all five gates.' },
   { target: 'gate-checklist', page: 'feed', title: 'Five verification gates', text: 'Schema, assets, PII re-scan, task graph and the 3D brain probe. Failures list the exact field to fix.' },
   { target: 'vault-panel', page: 'vault', title: 'Secret vault', text: 'Keys are stored encrypted. The AI only sees the variable name and its traits, never the value.' },
-  { target: 'sim-launcher', page: 'stage', title: 'Play a simulation', text: 'Open a sample or a freshly compiled simulation, do the work, then end the shift for your scorecard.' },
+  { target: 'sim-launcher', page: 'stage', title: 'Play a simulation', text: 'Open a freshly compiled simulation built from your Jira work, complete the tasks, then end the shift for your scorecard.' },
   { target: 'nav-manual', page: 'stage', title: 'Manual', text: 'Come back here any time to read the guide or replay this tour.' },
 ];
 

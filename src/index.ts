@@ -196,8 +196,6 @@ define('getWorkspaceState', async ({ context }) => {
 
 const textOrUndefined = (v: unknown, max = 40_000) => (typeof v === 'string' ? v.slice(0, max) : undefined);
 
-define('seedSampleWorkspace', async ({ payload, context }) => extractContext({ useDemoWorkspace: true, supplementalText: textOrUndefined(payload?.supplementalText), ownerAccountId: accountOf(context) }));
-
 define('runScrubPreview', async ({ payload, context }) =>
   extractContext({
     projectKey: typeof payload?.projectKey === 'string' ? payload.projectKey : undefined,
@@ -225,14 +223,6 @@ define('quickCompile', async ({ payload, context }) => {
   const vis: FeedVisibility = draft.source === 'demo' && !hasSop ? {} : { restricted: true, ownerAccountId: owner, ...(draft.source === 'jira' ? { sourceJiraProject: draft.workflowIR.sourceProjectKey } : {}) };
   await appendFeed({ kind: 'mcp_call', title: `In-Jira compiler: ${cartridge.domainPack} · ${cartridge.osProfile.skin} · ${cartridge.tasks.length} Gherkin tasks`, status: 'info', draftId, ...vis });
   return finalizeAndVerify({ draftId, cartridge }, { liveProbe: true, persist: true, origin: 'compiled', ownerAccountId: owner });
-});
-
-// Re-verifies a library cartridge in place: records the run, never changes the library.
-define('verifyCartridge', async ({ payload, context }) => {
-  const c = await loadCartridgeFor(payload?.cartridgeId, context);
-  const entry = await compiledEntry(c.id);
-  const access = await cartridgeAccess(c.id);
-  return finalizeAndVerify({ cartridge: c, draftId: entry?.draftId || undefined }, { liveProbe: payload?.liveProbe !== false, persist: false, record: true, origin: access?.origin, ownerAccountId: accountOf(context) });
 });
 
 define('saveVaultSecret', async ({ payload }) => {

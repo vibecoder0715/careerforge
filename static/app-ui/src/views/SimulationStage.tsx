@@ -24,7 +24,6 @@ interface Props {
 
 export const npcName = (n: Pick<InobCharacter, 'aliasName'>) => n.aliasName.split(/\s+[—–-]\s+/)[0] ?? n.aliasName;
 const fmt = (s: number) => `${Math.floor(s / 60).toString().padStart(2, '0')}:${Math.floor(s % 60).toString().padStart(2, '0')}`;
-const ORIGIN_TITLE: Record<CartridgeIndexEntry['origin'], string> = { sample: 'Sample simulations', compiled: 'Built from your Jira', template: 'Occupation templates' };
 
 /** Launcher + full-viewport playable stage. */
 export function SimulationStage({ state, refresh, requested, onConsumed, defaultIssueKey }: Props) {
@@ -55,13 +54,13 @@ export function SimulationStage({ state, refresh, requested, onConsumed, default
 
   const issueKey = state.module === 'jira:issuePanel' ? state.issueKey : null;
   const groups: Array<{ id: string; title: string; items: CartridgeIndexEntry[]; empty: string }> = [
-    ...(issueKey ? [{ id: 'issue', title: `Built from ${issueKey}`, items: state.cartridges.filter((c) => c.sourceIssueKeys.includes(issueKey)), empty: 'No simulation uses this issue yet. Build one in CareerForge Studio (project sidebar), or play a sample below.' }] : []),
-    ...(['sample', 'compiled', 'template'] as const).map((o) => ({
-      id: o,
-      title: ORIGIN_TITLE[o],
-      items: state.cartridges.filter((c) => c.origin === o),
-      empty: o === 'compiled' ? 'Nothing built yet. Scrub your Jira work on Intake and press Build simulation, or let your MCP agent build one.' : 'None available.',
-    })),
+    ...(issueKey ? [{ id: 'issue', title: `Built from ${issueKey}`, items: state.cartridges.filter((c) => c.sourceIssueKeys.includes(issueKey)), empty: 'No simulation uses this issue yet. Open CareerForge Studio from the project bar to build one from your Jira work.' }] : []),
+    {
+      id: 'compiled',
+      title: 'Built from your Jira',
+      items: state.cartridges.filter((c) => c.origin === 'compiled'),
+      empty: 'No simulations built yet. Select Jira issues on Intake and click Build simulation, or connect your coding agent via MCP to generate one.',
+    },
   ];
   return (
     <div className="page-container" id="stage-page">

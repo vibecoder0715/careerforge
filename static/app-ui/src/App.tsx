@@ -139,7 +139,7 @@ export function App() {
       {page === 'intake' && <IntakeView state={state} refresh={refresh} navigate={setPage} scrub={scrub} setScrub={setScrub} onPlay={play} />}
       {page === 'privacy' && <PrivacyTokenView state={state} scrub={scrub} navigate={setPage} />}
       {page === 'feed' && <ExecutionFeedView state={state} navigate={setPage} onFeed={onFeed} />}
-      {page === 'vault' && <CatalogVaultView state={state} refresh={refresh} onPlay={play} />}
+      {page === 'vault' && <CatalogVaultView state={state} refresh={refresh} />}
       {page === 'stage' && <SimulationStage state={state} refresh={refresh} requested={requested} onConsumed={() => setRequested(null)} defaultIssueKey={state.issueKey} />}
       {page === 'manual' && <ManualView onStartTour={() => setTourStep(0)} />}
     </>

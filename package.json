@@ -6,7 +6,6 @@
   "license": "MIT",
   "scripts": {
     "gen:contracts": "node scripts/gen-contracts.mjs",
-    "assets": "node scripts/copy-assets.mjs",
     "pretest": "npm run gen:contracts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
@@ -15,9 +14,7 @@
     "build": "tsc --noEmit && npm run build:ui && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-dist.mjs",
     "check:dist": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-dist.mjs",
     "check:bundle": "node scripts/forge-bundle-local.mjs",
-    "verify:live": "tsx scripts/verify-live.ts",
     "benchmark": "tsx scripts/benchmark-ab.ts",
-    "demo:harness": "tsx scripts/demo-mcp-harness.ts",
     "lint": "forge lint"
   },
   "dependencies": {

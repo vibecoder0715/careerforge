@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Database, ShieldCheck, Copy, ArrowRight, Upload, Mic, MicOff, Link2, Hammer, Play, CheckCircle2, CircleHelp, X, FileText, ChevronDown } from 'lucide-react';
+import { ShieldCheck, Copy, ArrowRight, Upload, Mic, MicOff, Link2, Hammer, Play, CheckCircle2, CircleHelp, X, FileText, ChevronDown } from 'lucide-react';
 import { isWhitelistedEmbed } from '@shared/osContract';
 import { call, copyText, inForge } from '../api';
 import type { FinalizeResult, OsSkin, ScrubView, WorkspaceState } from '../types';
@@ -112,7 +112,6 @@ export function IntakeView({ state, refresh, navigate, scrub, setScrub, onPlay }
     refresh();
   };
 
-  const loadSample = () => run('sample', async () => afterScrub(await call<ScrubView>('seedSampleWorkspace', { supplementalText })));
   const runScrub = () =>
     run('scrub', async () => {
       if (!projectKey && !picked.length) {
@@ -120,7 +119,7 @@ export function IntakeView({ state, refresh, navigate, scrub, setScrub, onPlay }
         const picker = document.getElementById('jira-picker');
         picker?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         document.getElementById('project-select')?.focus({ preventScroll: true });
-        if (!inForge) throw new Error('Pick a Jira project (and optionally issues) inside Jira, or load the sample workspace.');
+        if (!inForge) throw new Error('Pick a Jira project (and optionally issues) inside Jira.');
         return;
       }
       afterScrub(await call<ScrubView>('runScrubPreview', { projectKey: projectKey || undefined, issueKeys: picked.join(','), supplementalText }));
@@ -210,29 +209,25 @@ export function IntakeView({ state, refresh, navigate, scrub, setScrub, onPlay }
         </h1>
         <p className="hero-motto">Forge any career simulations, for businesses.</p>
         <div className="hero-actions">
-          <button type="button" className="btn-clay pill-primary" id="load-sample" onClick={loadSample} disabled={!!busy}>
-            <Database size={15} />
-            <span>{busy === 'sample' ? 'Loading sample…' : 'Load Sample Enterprise Workspace'}</span>
-            <ArrowRight size={15} />
-          </button>
-          <button type="button" className="btn-outlined pill-secondary" id="run-scrub" onClick={runScrub} disabled={!!busy}>
-            <ShieldCheck size={16} color="var(--text-primary)" />
+          <button type="button" className="btn-clay pill-primary" id="run-scrub" onClick={runScrub} disabled={!!busy}>
+            <ShieldCheck size={15} />
             <span>{busy === 'scrub' ? 'Scrubbing…' : 'Run PII Scrub & Extract'}</span>
+            <ArrowRight size={15} />
           </button>
           <button type="button" className="btn-outlined pill-secondary" id="copy-mcp-prompt" onClick={copyPrompt}>
             <Copy size={16} color="var(--text-primary)" />
             <span>Copy MCP Build Prompt</span>
           </button>
         </div>
-        {!inForge && <p className="hero-note">Preview mode: Jira, the PII scrubber and the compiler run inside Jira. The bundled samples are playable under Simulations.</p>}
+        {!inForge && <p className="hero-note">Preview mode: Jira, the PII scrubber, and the simulation compiler run inside Atlassian Jira.</p>}
         <button type="button" className="hero-scroll btn-text" onClick={() => document.getElementById('jira-picker')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
-          Or pick your own Jira work <ChevronDown size={14} />
+          Pick your Jira project and issues below <ChevronDown size={14} />
         </button>
       </div>
       </div>
 
       <div className="page-container intake-body">
-        {busy === 'sample' || busy === 'scrub' ? <Banner kind="info">{busy === 'sample' ? 'Building the sample ACME workspace and aliasing every name, client and key…' : 'Reading Jira and aliasing every name, client and key…'}</Banner> : null}
+        {busy === 'scrub' ? <Banner kind="info">Reading Jira and aliasing every name, client and key…</Banner> : null}
         {msg && (
           <Banner kind={msg.kind}>
             {msg.text}

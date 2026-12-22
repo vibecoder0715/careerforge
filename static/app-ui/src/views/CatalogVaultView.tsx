@@ -1,15 +1,14 @@
 import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { KeyRound, Plug, Library, ShieldCheck, Trash2, Save, Plus, Play, BadgeCheck, Terminal } from 'lucide-react';
+import { KeyRound, Plug, Library, ShieldCheck, Trash2, Save, Plus, Terminal } from 'lucide-react';
 import { call, inForge } from '../api';
-import type { CartridgeIndexEntry, ElementBinding, FinalizeResult, SecretMetadata, WorkspaceState } from '../types';
-import { Banner, CodeLine, CopyButton, Pill } from '../components/ui';
+import type { ElementBinding, SecretMetadata, WorkspaceState } from '../types';
+import { Banner, CodeLine, CopyButton } from '../components/ui';
 import { asset } from '../theme/fonts';
 import { agentConfigs, mcpBuildPrompt } from '../prompts';
 
 interface Props {
   state: WorkspaceState;
   refresh: () => void;
-  onPlay: (cartridgeId: string) => void;
 }
 
 const iconProps = { size: 20, color: 'var(--accent-clay)' } as const;
@@ -56,13 +55,13 @@ type Catalog = {
   characters?: Array<{ id: string; label: string; dress?: string; status?: string }>;
 };
 
-export function CatalogVaultView({ state, refresh, onPlay }: Props) {
+export function CatalogVaultView({ state, refresh }: Props) {
   return (
     <div className="page-container" id="vault-page">
       <h1 className="page-title">Catalog &amp; Vault</h1>
       <VaultPanel initial={state.vault.availableKeys} initialElements={state.vault.elements ?? []} onChanged={refresh} />
       <McpPanel state={state} />
-      <CatalogPanel cartridges={state.cartridges} onPlay={onPlay} refresh={refresh} />
+      <CatalogPanel />
     </div>
   );
 }
@@ -317,19 +316,16 @@ function McpPanel({ state }: { state: WorkspaceState }) {
   );
 }
 
-type Tab = 'templates' | 'rooms' | 'characters' | 'props' | 'skins';
+type Tab = 'rooms' | 'characters' | 'props' | 'skins';
 const SKIN_CARDS = [
   { id: 'windows', title: 'Windows', desc: 'Centered taskbar, Start menu, Mica windows.' },
   { id: 'macos', title: 'macOS', desc: 'Menu bar, dock with badges, traffic lights.' },
   { id: 'ubuntu', title: 'Ubuntu', desc: 'GNOME top bar, side dock, Activities grid.' },
 ];
 
-function CatalogPanel({ cartridges, onPlay, refresh }: { cartridges: CartridgeIndexEntry[]; onPlay: (id: string) => void; refresh: () => void }) {
-  const [tab, setTab] = useState<Tab>('templates');
+function CatalogPanel() {
+  const [tab, setTab] = useState<Tab>('rooms');
   const [catalog, setCatalog] = useState<Catalog | null>(null);
-  // Per template, so one verification finishing does not re-enable another that is still running.
-  const [verifying, setVerifying] = useState<Record<string, true>>({});
-  const [results, setResults] = useState<Record<string, FinalizeResult | { status: 'ERROR'; message: string }>>({});
 
   useEffect(() => {
     call<Catalog>('getCatalog').then(setCatalog).catch(() => setCatalog({}));
@@ -340,26 +336,7 @@ function CatalogPanel({ cartridges, onPlay, refresh }: { cartridges: CartridgeIn
   const characters = Array.isArray(catalog?.characters) ? catalog.characters : [];
   const props = Array.isArray(catalog?.props) ? catalog.props : [];
 
-  const templates = cartridges.filter((c) => c.origin === 'template');
-  async function verify(id: string) {
-    setVerifying((v) => ({ ...v, [id]: true }));
-    try {
-      const r = await call<FinalizeResult>('verifyCartridge', { cartridgeId: id });
-      setResults((x) => ({ ...x, [id]: r }));
-      refresh();
-    } catch (e) {
-      setResults((x) => ({ ...x, [id]: { status: 'ERROR', message: (e as Error).message } }));
-    } finally {
-      setVerifying((v) => {
-        const next = { ...v };
-        delete next[id];
-        return next;
-      });
-    }
-  }
-
   const tabs: Array<{ id: Tab; label: string; n?: number }> = [
-    { id: 'templates', label: 'Templates', n: templates.length },
     { id: 'rooms', label: 'Rooms', n: catalog ? rooms.length : undefined },
     { id: 'characters', label: 'Characters', n: catalog ? characters.length : undefined },
     { id: 'props', label: 'Props', n: catalog ? props.length : undefined },
@@ -390,39 +367,6 @@ function CatalogPanel({ cartridges, onPlay, refresh }: { cartridges: CartridgeIn
       </div>
 
       <div role="tabpanel" id="cat-panel" className="cat-panel" aria-labelledby={`cat-tab-${tab}`} tabIndex={0}>
-        {tab === 'templates' && (
-          <div className="catalog-grid">
-            {templates.map((t) => {
-              const r = results[t.id];
-              return (
-                <div key={t.id} className="catalog-card">
-                  <div className="inline" style={{ gap: 6, marginBottom: 6 }}>
-                    <span className="roadmap-chip">{t.domainPack}</span>
-                    <span className="roadmap-chip">{t.skin}</span>
-                    {t.gradingMode === 'SUPPORTIVE_PERMISSIVE' && <span className="roadmap-chip">supportive</span>}
-                  </div>
-                  <strong className="catalog-title">{t.title}</strong>
-                  <p className="text-tertiary">{t.roomGlbId.replace(/_v\d+$/, '').replace(/_/g, ' ')}</p>
-                  {r && (
-                    <div style={{ marginTop: 6 }}>
-                      {r.status === 'PASS' && <Pill kind="pass" label={`5/5 gates · ${r.verificationSummary.probe.connectivityMode.replace(/_/g, ' ')}`} />}
-                      {r.status === 'FAILED' && <Pill kind="fail" label={`${r.errorCount} error(s)`} />}
-                      {r.status === 'ERROR' && <span className="text-tertiary">{r.message}</span>}
-                    </div>
-                  )}
-                  <div className="inline" style={{ marginTop: 10 }}>
-                    <button className="btn-outlined" style={{ padding: '6px 12px', fontSize: 12.5 }} onClick={() => verify(t.id)} disabled={!!verifying[t.id] || !inForge} title={inForge ? 'Run the 5 verification gates' : 'Verification runs inside Jira'}>
-                      <BadgeCheck size={14} /> {verifying[t.id] ? 'Verifying…' : 'Verify'}
-                    </button>
-                    <button className="btn-clay" style={{ padding: '6px 12px', fontSize: 12.5 }} onClick={() => onPlay(t.id)}>
-                      <Play size={14} /> Play
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
         {tab === 'rooms' && (
           <div className="catalog-grid">
             {rooms.map((r) => (

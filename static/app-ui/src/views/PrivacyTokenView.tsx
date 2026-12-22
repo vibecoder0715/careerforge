@@ -55,7 +55,7 @@ export function PrivacyTokenView({ state, scrub, navigate }: Props) {
           <section className="action-banner" aria-labelledby="privacy-empty-title">
             <div className="banner-content" style={{ flex: 1, minWidth: 260 }}>
               <h4 id="privacy-empty-title">Nothing scrubbed yet</h4>
-              <p>Load the sample workspace or pick Jira issues on Intake. This page then shows exactly what the AI receives and how many tokens it saves.</p>
+              <p>Pick Jira issues on Intake and run the PII scrub. This page then shows exactly what the AI receives and how many tokens it saves.</p>
             </div>
             <button className="btn-clay" onClick={() => navigate('intake')}>
               Go to Intake <ArrowRight size={15} />

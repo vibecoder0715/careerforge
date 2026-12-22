@@ -9,7 +9,7 @@ import { simplifySpokenText } from '../src/shared/inobCore';
 import { scrubContextDeterministically } from '../src/privacy/piiScrubber';
 import { buildDemoWorkspace } from '../src/jira/demoSeeder';
 import { clearModelCache, setFetchForTests } from '../src/llm/gemini';
-import salesSample from '../src/samples/sample-sales-cartridge.json';
+import salesSample from './fixtures/sample-sales-cartridge.json';
 import { SimulationCartridgeSchema } from '../src/types/cartridge';
 
 const { mockRequestJira } = vi.hoisted(() => ({

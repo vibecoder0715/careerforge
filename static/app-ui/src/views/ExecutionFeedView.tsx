@@ -86,7 +86,7 @@ export function ExecutionFeedView({ state, navigate, onFeed }: Props) {
       ? { cls: 'ready', title: 'Ready to play', detail: `Last build passed all 5 gates ${timeAgo(latest.at)}.` }
       : latest?.status === 'FAILED'
         ? { cls: 'waiting', title: 'Build needs fixes', detail: `${latest.errors.length} error(s) in ${latest.gates.filter((g) => g.status === 'FAIL').map((g) => g.name.replace(/_/g, ' ')).join(', ')}. The agent gets the whole list in one payload.` }
-        : { cls: '', title: 'Waiting for a build', detail: 'Load the sample workspace on Intake, or paste the MCP prompt into your agent.' };
+        : { cls: '', title: 'Waiting for a build', detail: 'Select Jira issues on Intake, or paste the MCP prompt into your agent.' };
 
   const sinceBuild = latest ? feed.filter((e) => e.ts >= latest.at - 10 * 60_000) : feed;
   const mcpCalls = sinceBuild.filter((e) => e.kind === 'mcp_call').length;
