@@ -51,6 +51,30 @@ function distribute(n: number): number[] {
   return out;
 }
 
+/** Drop back-edges so cyclic Jira "blocks" links never fail Gate 4 DAG_CYCLE in 1-click Compile. */
+function breakDependencyCycles(tasks: GherkinTask[]): void {
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  const state = new Map<string, 0 | 1 | 2>(); // 0 unvisited, 1 active, 2 done
+  const visit = (id: string) => {
+    state.set(id, 1);
+    const task = byId.get(id);
+    if (task) {
+      const kept: string[] = [];
+      for (const dep of new Set(task.dependsOn)) {
+        if (dep === id || !byId.has(dep)) continue;
+        const st = state.get(dep) ?? 0;
+        if (st === 1) continue; // cycle back-edge: break it deterministically
+        if (st === 0) visit(dep);
+        kept.push(dep);
+      }
+      task.dependsOn = kept;
+      task.parallelSafe = kept.length === 0;
+    }
+    state.set(id, 2);
+  };
+  for (const t of tasks) if ((state.get(t.id) ?? 0) === 0) visit(t.id);
+}
+
 export function compileFromIR(ir: WorkflowIR, opts: CompileOptions): SimulationCartridge {
   const domain = DOMAIN_INDEX.find((d) => d.id === opts.domainPack);
   const tpl = domain ? domainTemplate(domain.id) : null;
@@ -91,6 +115,7 @@ export function compileFromIR(ir: WorkflowIR, opts: CompileOptions): SimulationC
     successNextState: 'next_task',
     weight: weights[i]!,
   }));
+  breakDependencyCycles(tasks);
   tasks.push({
     id: 't_notes',
     title: 'Write the handoff notes',

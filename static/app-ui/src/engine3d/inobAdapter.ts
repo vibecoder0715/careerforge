@@ -135,7 +135,8 @@ export class InobAdapter {
     this.turnCount.set(npcId, turnIndex + 1);
     const said = this.lastSaid.get(npcId);
     this.lastSaid.delete(npcId);
-    const facts = (said ? [`You just told the trainee: "${said}". Do not repeat it.`, ...sceneFacts] : sceneFacts).slice(0, 6);
+    // Put the instruction first and cap `said` so npcBridge's 200-char fact slice never truncates it.
+    const facts = (said ? [`Do not repeat what you just said: "${said.slice(0, 150)}".`, ...sceneFacts] : sceneFacts).slice(0, 6);
     this.emit({ type: 'thinking', npcId, active: true });
     let out: NpcTurnOutput;
     try {

@@ -17,8 +17,8 @@ export async function accountIdFrom(trustedAccountId?: string): Promise<string> 
   return typeof trustedAccountId === 'string' && trustedAccountId.trim() && trustedAccountId !== UNKNOWN_ACCOUNT ? trustedAccountId.trim() : UNKNOWN_ACCOUNT;
 }
 
-/** Owner check that tolerates records created before owners were stored. An unknown caller owns nothing. */
+/** Fail-closed owner check: records without a recorded owner and unknown callers never match. */
 export function ownedBy(record: { ownerAccountId?: string } | null | undefined, accountId: string): boolean {
   if (!accountId || accountId === UNKNOWN_ACCOUNT) return false;
-  return !record?.ownerAccountId || record.ownerAccountId === accountId;
+  return Boolean(record?.ownerAccountId && record.ownerAccountId === accountId);
 }

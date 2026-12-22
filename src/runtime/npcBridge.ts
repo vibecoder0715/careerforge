@@ -6,7 +6,8 @@
 import type { InobCharacter, Mood, SimulationCartridge } from '../types/cartridge';
 import { buildPrompt, finalizeReply, scriptedFallbackReply, simplifySpokenText, toDisplaySpans, type DisplaySpan } from '../shared/inobCore';
 import { anyLlmKey, generateWithFailover } from '../llm/gemini';
-import { AliasEngine } from '../privacy/piiScrubber';
+import { AliasEngine, type PiiMap } from '../privacy/piiScrubber';
+import { store } from '../storage/store';
 import { MAX_TTS_FALLBACKS, getSlot, pinnedModel, resolveSecret } from '../vault/secretVault';
 import { redactSecrets } from '../shared/secretPatterns';
 
@@ -20,6 +21,8 @@ export interface NpcTurnInput {
   sceneFacts?: string[];
   /** Uncapped per-NPC turn counter from the client; history is capped, so its length stops growing. */
   turnIndex?: number;
+  /** Draft id of a compiled cartridge so trainee messages reuse its encrypted pii-map aliases. */
+  draftId?: string;
 }
 export interface NpcTurnOutput {
   npcId: string;
@@ -40,6 +43,9 @@ export async function npcRespond(input: NpcTurnInput): Promise<NpcTurnOutput> {
   const npc: InobCharacter | undefined = input.cartridge.inobCharacters.find((n) => n.id === input.npcId);
   if (!npc) throw new Error(`Unknown NPC '${input.npcId}'.`);
   const engine = new AliasEngine();
+  // Seed the compiled build's encrypted alias table (if any) so raw source names typed by the trainee
+  // map onto the exact same [PERSON_n]/[CLIENT_A] placeholders before anything reaches an LLM.
+  if (input.draftId) engine.seedFromPiiMap(await store().getSecret<PiiMap>(`pii-map:${input.draftId}`).catch(() => undefined));
   // New trainee PII must not reuse alias numbers the cartridge already uses ([AMOUNT_1] in a persona).
   engine.reserveFrom(JSON.stringify(input.cartridge));
   // History first, oldest to newest, so earlier turns keep their alias numbers from turn to turn.

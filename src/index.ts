@@ -14,7 +14,7 @@ import {
   wireInobCharacters,
   type ActionPayload,
 } from './mcp/actions';
-import { appendFeed, listFeed } from './mcp/feed';
+import { appendFeed, listFeed, publicFeedEvent, type FeedVisibility } from './mcp/feed';
 import { DOMAIN_INDEX, getTier1Menu } from './mcp/contractLoader';
 import { fetchGeneratedAssetChunk, refreshPendingAssets } from './mcp/assetGen3d';
 import { catalogSummary } from './catalog/glbCatalog';
@@ -37,11 +37,12 @@ import type { OsSkin, SimulationCartridge } from './types/cartridge';
 // context (context.principal.accountId), never from the LLM-supplied payload.
 function guard<T>(name: string, fn: (p: ActionPayload, caller: string | undefined) => Promise<T>) {
   return async (payload: ActionPayload, context?: unknown) => {
+    const caller = callerFromContext(context);
     try {
-      return await fn(payload ?? {}, callerFromContext(context));
+      return await fn(payload ?? {}, caller);
     } catch (e) {
       const message = redactSecrets(String((e as Error)?.message ?? e)).slice(0, 400);
-      await appendFeed({ kind: 'mcp_call', title: `${name} error`, status: 'error', detail: message });
+      await appendFeed({ kind: 'mcp_call', title: `${name} error`, status: 'error', detail: message, restricted: true, ...(caller ? { ownerAccountId: caller } : {}) });
       return { status: 'ERROR', tool: name, message };
     }
   };
@@ -126,9 +127,8 @@ async function canSee(entry: CartridgeAccess, caller: string, cache: ProjectAcce
   return allowed;
 }
 
-async function visibleCartridges(context: Record<string, any> | undefined): Promise<CartridgeIndexEntry[]> {
+async function visibleCartridges(context: Record<string, any> | undefined, cache: ProjectAccessCache = new Map()): Promise<CartridgeIndexEntry[]> {
   const caller = accountOf(context);
-  const cache: ProjectAccessCache = new Map();
   const all = await listCartridges();
   const keep = await Promise.all(all.map((e) => canSee(e, caller, cache)));
   return all.filter((_, i) => keep[i]);
@@ -144,8 +144,39 @@ async function loadCartridgeFor(id: unknown, context: Record<string, any> | unde
   return c;
 }
 
+async function canSeeFeedItem(item: FeedVisibility | null | undefined, caller: string, cache: ProjectAccessCache): Promise<boolean> {
+  if (!item?.restricted) return true;
+  if (caller !== UNKNOWN_ACCOUNT && item.ownerAccountId === caller) return true;
+  if (!item.sourceJiraProject) return false;
+  let allowed = cache.get(item.sourceJiraProject);
+  if (!allowed) cache.set(item.sourceJiraProject, (allowed = canBrowseProject(item.sourceJiraProject)));
+  return allowed;
+}
+
+async function visibleFeed(context: Record<string, any> | undefined, limit = 200, cache: ProjectAccessCache = new Map()) {
+  const caller = accountOf(context);
+  const all = await listFeed();
+  const keep = await Promise.all(all.map((e) => canSeeFeedItem(e, caller, cache)));
+  return all.filter((_, i) => keep[i]).slice(0, limit).map(publicFeedEvent);
+}
+
+async function visibleLatestVerification(context: Record<string, any> | undefined, cache: ProjectAccessCache = new Map()): Promise<Record<string, unknown> | null> {
+  const caller = accountOf(context);
+  const mine = caller !== UNKNOWN_ACCOUNT ? await store().get<Record<string, unknown> & FeedVisibility>(`verify:latest:${caller}`) : undefined;
+  const candidate = mine ?? (await store().get<Record<string, unknown> & FeedVisibility>('verify:latest'));
+  if (!candidate || !(await canSeeFeedItem(candidate, caller, cache))) return null;
+  const { restricted: _r, ownerAccountId: _o, sourceJiraProject: _p, ...pub } = candidate;
+  return pub;
+}
+
+function cartridgeVisibility(access: CartridgeAccess | undefined, owner: string): FeedVisibility {
+  if (!access || access.origin !== 'compiled' || access.sourceKind === 'demo') return {};
+  return { restricted: true, ownerAccountId: owner, ...(access.sourceJiraProject ? { sourceJiraProject: access.sourceJiraProject } : {}) };
+}
+
 define('getWorkspaceState', async ({ context }) => {
-  const [vault, cartridges, feed, latestVerification] = await Promise.all([listSecretVarNames(), visibleCartridges(context), listFeed(), store().get('verify:latest')]);
+  const cache: ProjectAccessCache = new Map();
+  const [vault, cartridges, feed, latestVerification] = await Promise.all([listSecretVarNames(), visibleCartridges(context, cache), visibleFeed(context, 40, cache), visibleLatestVerification(context, cache)]);
   const latestDraft = await store().get<string>(`draft:latest:${accountOf(context)}`);
   const issueKey = context?.extension?.issue?.key ?? null;
   return {
@@ -155,8 +186,8 @@ define('getWorkspaceState', async ({ context }) => {
     mcp: mcpEndpoint(),
     vault,
     cartridges,
-    feed: feed.slice(0, 40),
-    latestVerification: latestVerification ?? null,
+    feed,
+    latestVerification,
     latestDraftId: latestDraft ?? null,
     domains: DOMAIN_INDEX,
   };
@@ -184,12 +215,14 @@ define('quickCompile', async ({ payload, context }) => {
   const draftId = String(payload?.draftId ?? '');
   if (!DRAFT_ID_RE.test(draftId)) throw new Error('Run the PII scrub first so the compiler has a Workflow IR.');
   const owner = accountOf(context);
-  const draft = await store().get<{ workflowIR: WorkflowIR; ownerAccountId?: string }>(`draft:${draftId}`);
+  const draft = await store().get<{ workflowIR: WorkflowIR; ownerAccountId?: string; source?: string }>(`draft:${draftId}`);
   if (!draft?.workflowIR) throw new Error('Run the PII scrub first so the compiler has a Workflow IR.');
   if (!ownedBy(draft, owner)) throw new Error('This draft belongs to another user. Run the scrub again to create your own.');
   const skin = SKINS.includes(payload?.skin) ? (payload.skin as OsSkin) : undefined;
   const cartridge = compileFromIR(draft.workflowIR, { domainPack: String(payload?.domainPack ?? draft.workflowIR.suggestedDomain), skin, roleTitle: payload?.roleTitle, embedUrl: payload?.embedUrl, includePitch: payload?.includePitch === true ? true : undefined, leadRole: typeof payload?.leadRole === 'string' ? payload.leadRole : undefined });
-  await appendFeed({ kind: 'mcp_call', title: `In-Jira compiler: ${cartridge.domainPack} · ${cartridge.osProfile.skin} · ${cartridge.tasks.length} Gherkin tasks`, status: 'info', draftId });
+  const hasSop = draft.workflowIR.supplementalNotes.length > 0;
+  const vis: FeedVisibility = draft.source === 'demo' && !hasSop ? {} : { restricted: true, ownerAccountId: owner, ...(draft.source === 'jira' ? { sourceJiraProject: draft.workflowIR.sourceProjectKey } : {}) };
+  await appendFeed({ kind: 'mcp_call', title: `In-Jira compiler: ${cartridge.domainPack} · ${cartridge.osProfile.skin} · ${cartridge.tasks.length} Gherkin tasks`, status: 'info', draftId, ...vis });
   return finalizeAndVerify({ draftId, cartridge }, { liveProbe: true, persist: true, origin: 'compiled', ownerAccountId: owner });
 });
 
@@ -197,7 +230,8 @@ define('quickCompile', async ({ payload, context }) => {
 define('verifyCartridge', async ({ payload, context }) => {
   const c = await loadCartridgeFor(payload?.cartridgeId, context);
   const entry = await compiledEntry(c.id);
-  return finalizeAndVerify({ cartridge: c, draftId: entry?.draftId || undefined }, { liveProbe: payload?.liveProbe !== false, persist: false, record: true });
+  const access = await cartridgeAccess(c.id);
+  return finalizeAndVerify({ cartridge: c, draftId: entry?.draftId || undefined }, { liveProbe: payload?.liveProbe !== false, persist: false, record: true, origin: access?.origin, ownerAccountId: accountOf(context) });
 });
 
 define('saveVaultSecret', async ({ payload }) => {
@@ -231,7 +265,8 @@ define('getCartridge', async ({ payload, context }) => loadCartridgeFor(payload?
 
 define('npcRespond', async ({ payload, context }) => {
   const c = await loadCartridgeFor(payload?.cartridgeId, context);
-  return npcRespond({ cartridge: c, npcId: String(payload?.npcId ?? ''), userText: String(payload?.userText ?? ''), history: payload?.history, firedEvents: payload?.firedEvents, currentMood: payload?.currentMood, sceneFacts: payload?.sceneFacts, turnIndex: payload?.turnIndex });
+  const draftId = (await compiledEntry(c.id))?.draftId || undefined;
+  return npcRespond({ cartridge: c, npcId: String(payload?.npcId ?? ''), userText: String(payload?.userText ?? ''), history: payload?.history, firedEvents: payload?.firedEvents, currentMood: payload?.currentMood, sceneFacts: payload?.sceneFacts, turnIndex: payload?.turnIndex, draftId });
 });
 define('ttsSynthesize', async ({ payload, context }) => {
   const c = await loadCartridgeFor(payload?.cartridgeId, context);
@@ -264,7 +299,8 @@ define('evaluateAttempt', async ({ payload, context }) => {
     await store().set(`play:${owner}`, session).catch(() => undefined);
     throw e;
   }
-  await appendFeed({ kind: 'player', title: `Attempt scored: ${c.title} · ${card.overallScore}/100 (${card.verdict}) · Layer 2 ${card.layer2Source}`, status: card.verdict === 'PASS' ? 'ok' : 'warn' });
+  const access = await cartridgeAccess(c.id);
+  await appendFeed({ kind: 'player', title: `Attempt scored: ${c.title} · ${card.overallScore}/100 (${card.verdict}) · Layer 2 ${card.layer2Source}`, status: card.verdict === 'PASS' ? 'ok' : 'warn', ...cartridgeVisibility(access, owner) });
   return card;
 });
 define('publishDebrief', async ({ payload, context }) => {
@@ -272,13 +308,17 @@ define('publishDebrief', async ({ payload, context }) => {
   if (!ATTEMPT_RE.test(attemptId)) throw new Error('Attempt not found.');
   const card = await store().get<Scorecard>(`attempt:${attemptId}`);
   if (!card) throw new Error('Attempt not found.');
-  if (!ownedBy(card, accountOf(context))) throw new Error('Only the trainee who played this attempt can post it.');
+  const owner = accountOf(context);
+  if (!ownedBy(card, owner)) throw new Error('Only the trainee who played this attempt can post it.');
   const res = await postScorecardComment(String(payload?.issueKey ?? '').trim().toUpperCase(), card, (await compiledEntry(card.cartridgeId))?.draftId || undefined);
-  await appendFeed({ kind: 'mcp_call', title: `Scorecard posted to ${res.issueKey} as an ADF comment`, status: 'ok' });
+  await appendFeed({ kind: 'mcp_call', title: `Scorecard posted to ${res.issueKey} as an ADF comment`, status: 'ok', restricted: true, ownerAccountId: owner, sourceJiraProject: res.issueKey.split('-')[0] });
   return res;
 });
 
-define('listExecutionFeed', async () => ({ feed: await listFeed(), latestVerification: (await store().get('verify:latest')) ?? null }));
+define('listExecutionFeed', async ({ context }) => {
+  const cache: ProjectAccessCache = new Map();
+  return { feed: await visibleFeed(context, 200, cache), latestVerification: await visibleLatestVerification(context, cache) };
+});
 define('getCatalog', async () => catalogSummary('all', await refreshPendingAssets().catch(() => [])));
 define('fetchGeneratedAsset', async ({ payload }) => fetchGeneratedAssetChunk(String(payload?.glbModelId ?? ''), Number(payload?.chunk ?? 0)));
 define('getContracts', async () => ({ tier1: await getTier1Menu(), domains: DOMAIN_INDEX }));
@@ -291,7 +331,8 @@ define('logPlayerEvent', async ({ payload, context }) => {
   if (!c || owner === UNKNOWN_ACCOUNT) return false;
   const session: PlaySession = { sessionId: newId('play'), cartridgeId: c.id, startedAt: Date.now() };
   await store().set(`play:${owner}`, session);
-  await appendFeed({ kind: 'player', title: `Simulation started: ${c.title}`.slice(0, 120), status: 'info' });
+  const access = await cartridgeAccess(c.id);
+  await appendFeed({ kind: 'player', title: `Simulation started: ${c.title}`.slice(0, 120), status: 'info', ...cartridgeVisibility(access, owner) });
   return { sessionId: session.sessionId };
 });
 

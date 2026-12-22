@@ -57,7 +57,7 @@ export function scanForPii(cartridgeJson: string, piiMap: PiiMap | undefined): P
       if (e.type === 'PERSON' || e.type === 'CLIENT' || e.type === 'PATIENT') {
         // Same case rule as the scrubber: multi-word forms of 6+ chars and blocklist terms match in any
         // case; other forms stay case-sensitive (common nouns).
-        const re = new RegExp(`(?<![A-Za-z0-9])${e.value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9])`, (e.value.includes(' ') && e.value.length >= 6) || anyCase.has(e.value) ? 'i' : '');
+        const re = new RegExp(`(?<![\\p{L}\\p{N}])${e.value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, (e.value.includes(' ') && e.value.length >= 6) || anyCase.has(e.value) ? 'iu' : 'u');
         if (!re.test(text)) continue;
       }
       leaks.push({ path, type: e.type, maskedPreview: mask(e.value) });

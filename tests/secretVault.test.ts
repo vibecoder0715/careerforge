@@ -5,6 +5,8 @@ import { clearModelCache, generateWithFailover, getCachedModel, setFetchForTests
 import { checkAssetIntegrity } from '../src/verifier/finalizeAndVerify';
 import { redactSecrets } from '../src/shared/secretPatterns';
 import { finalizeReply, scriptedFallbackReply } from '../src/shared/inobCore';
+import { isAllowedDownloadUrl } from '../src/mcp/assetGen3d';
+import { ownedBy, UNKNOWN_ACCOUNT } from '../src/identity';
 
 // Fake test keys only. They follow the real formats so the leak detectors are exercised.
 const FAKE_KEY_1 = 'AQ.Ab8RN6Itestkeyone_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -151,6 +153,7 @@ describe('Gate 2 hard secret-leak reject', () => {
     ['AIza Google API key', 'AIzaSyD3xxxxxxxxxxxxxxxxxxxxxxxxxxxxx'],
     ['sk- OpenAI-style key', 'sk-proj-xxxxxxxxxxxxxxxxxxxx'],
     ['Bearer token', 'Bearer eyJhbGciOiJIUzI1NiJ9xxxxxxxx'],
+    ['credentialed DB URI', 'postgres://admin:S3cr3tPass@db.internal:5432/prod'],
   ])('rejects a cartridge containing a raw %s', async (_label, secret) => {
     const errors = await checkAssetIntegrity({ world: { roomGlbId: 'finance_office_v1', activePropIds: [], screenMountPropId: 'x' }, inobCharacters: [{ secretRef: 'KEY_NPC_FAST', systemPrompt: `use ${secret}` }], evaluatorConfig: { secretRef: 'KEY_EVALUATOR' } });
     const hit = errors.find((e) => e.code === 'RAW_SECRET_DETECTED');
@@ -176,5 +179,31 @@ describe('INOB reply pipeline', () => {
     const npc = { scriptedFallbackTree: [{ intentKeyword: 'allergy', reply: 'A' }, { intentKeyword: 'plan', reply: 'B' }] };
     expect(scriptedFallbackReply(npc, 'Checked the ALLERGY list')).toBe('A');
     expect(scriptedFallbackReply(npc, 'hmm', [], 1)).toBe('B');
+  });
+
+  it('preserves trailing sentence punctuation when replacing URLs in speech', () => {
+    const r = finalizeReply('Open https://example.com/brief. Then review www.example.org/docs! Done.');
+    expect(r.speech).toBe('Open the link. Then review the link! Done.');
+  });
+});
+
+describe('Security guards — 3D download host allowlist & fail-closed ownership', () => {
+  it('allows only HTTPS Tripo/Meshy manifest hosts and blocks SSRF/HTTP/credentials', () => {
+    expect(isAllowedDownloadUrl('https://cdn.tripo3d.ai/models/a.glb', 'tripo')).toBe(true);
+    expect(isAllowedDownloadUrl('https://tripo-data.rg1.data.tripo3d.com/x.glb', 'tripo')).toBe(true);
+    expect(isAllowedDownloadUrl('https://assets.meshy.ai/models/b.glb', 'meshy')).toBe(true);
+    expect(isAllowedDownloadUrl('http://assets.meshy.ai/models/b.glb', 'meshy')).toBe(false);
+    expect(isAllowedDownloadUrl('https://169.254.169.254/latest/meta-data/', 'tripo')).toBe(false);
+    expect(isAllowedDownloadUrl('https://evil.example.com/x.glb', 'tripo')).toBe(false);
+    expect(isAllowedDownloadUrl('https://user:pass@assets.meshy.ai/models/b.glb', 'meshy')).toBe(false);
+    expect(isAllowedDownloadUrl('https://assets.meshy.ai/models/b.glb', 'tripo')).toBe(false);
+  });
+
+  it('ownedBy fails closed when ownerAccountId is missing or caller is unknown', () => {
+    expect(ownedBy({ ownerAccountId: 'acct-1' }, 'acct-1')).toBe(true);
+    expect(ownedBy({ ownerAccountId: 'acct-1' }, 'acct-2')).toBe(false);
+    expect(ownedBy({}, 'acct-1')).toBe(false);
+    expect(ownedBy(null, 'acct-1')).toBe(false);
+    expect(ownedBy({ ownerAccountId: UNKNOWN_ACCOUNT }, UNKNOWN_ACCOUNT)).toBe(false);
   });
 });

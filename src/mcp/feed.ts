@@ -4,7 +4,13 @@ import { redactSecrets } from '../shared/secretPatterns';
 // Live execution feed shown in ExecutionFeedView (MCP calls, skills loaded, verifier runs).
 
 export type FeedKind = 'mcp_call' | 'skill_loaded' | 'verifier' | 'system' | 'player';
-export interface FeedEvent {
+export interface FeedVisibility {
+  /** When true, only the owner or users with Browse Projects on sourceJiraProject may see this item. */
+  restricted?: boolean;
+  ownerAccountId?: string;
+  sourceJiraProject?: string;
+}
+export interface FeedEvent extends FeedVisibility {
   id: string;
   ts: number;
   kind: FeedKind;
@@ -30,4 +36,10 @@ export async function appendFeed(e: Omit<FeedEvent, 'id' | 'ts'>): Promise<void>
 
 export async function listFeed(): Promise<FeedEvent[]> {
   return (await store().get<FeedEvent[]>(KEY)) ?? [];
+}
+
+/** Strips internal visibility fields before returning events to Custom UI. */
+export function publicFeedEvent(e: FeedEvent): Omit<FeedEvent, keyof FeedVisibility> {
+  const { restricted: _r, ownerAccountId: _o, sourceJiraProject: _p, ...pub } = e;
+  return pub;
 }

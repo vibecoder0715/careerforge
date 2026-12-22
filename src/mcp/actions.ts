@@ -18,7 +18,7 @@ import { verifyTaskDag } from '../verifier/dagVerifier';
 import { catalogSummary, GLB_CATALOG, generatedRegistry, isUsableGenerated } from '../catalog/glbCatalog';
 import { DOMAIN_IDS, domainTemplate, fetchTier2Contracts, getTier1Menu } from './contractLoader';
 import { generateRealistic3dAsset, refreshPendingAssets } from './assetGen3d';
-import { appendFeed } from './feed';
+import { appendFeed, type FeedVisibility } from './feed';
 import { store } from '../storage/store';
 import { compiledEntry } from '../runtime/cartridgeRegistry';
 
@@ -56,6 +56,17 @@ function parseJsonInput(v: unknown, maxChars = 120_000, maxBytes = MAX_CARTRIDGE
 }
 
 const failed = (path: string, code: string, fix: string) => ({ status: 'FAILED', errorCount: 1, errors: [{ gate: 'SCHEMA', path, code, fix }] });
+
+function draftVisibility(draft: Record<string, any> | null | undefined, owner?: string): FeedVisibility {
+  const hasSop = Array.isArray(draft?.workflowIR?.supplementalNotes) && draft.workflowIR.supplementalNotes.length > 0;
+  if (draft?.source === 'demo' && !hasSop) return {};
+  const project = draft?.source === 'jira' && typeof draft?.workflowIR?.sourceProjectKey === 'string' ? String(draft.workflowIR.sourceProjectKey).slice(0, 40) : undefined;
+  return {
+    restricted: true,
+    ...(owner ? { ownerAccountId: owner } : draft?.ownerAccountId ? { ownerAccountId: String(draft.ownerAccountId) } : {}),
+    ...(project ? { sourceJiraProject: project } : {}),
+  };
+}
 
 /**
  * The domain the agent picked (it may differ from the IR's suggestion). Saved on the draft so the
@@ -102,6 +113,7 @@ export async function extractContext(opts: ExtractOptions): Promise<ScrubResult 
   const owner = opts.ownerAccountId;
   await store().set(`draft:${result.draftId}`, { workflowIR: result.workflowIR, createdAt: Date.now(), source: raw.source, partial: {}, ...(owner ? { ownerAccountId: owner } : {}) });
   if (owner && !owner.startsWith(UNKNOWN_ACCOUNT)) await store().set(`draft:latest:${owner}`, result.draftId);
+  const vis: FeedVisibility = raw.source === 'demo' && !sop.trim() ? {} : { restricted: true, ...(owner ? { ownerAccountId: owner } : {}), ...(raw.source === 'jira' ? { sourceJiraProject: raw.projectKey } : {}) };
   await appendFeed({
     kind: 'mcp_call',
     title: `extract-jira-context-brief: ${result.workflowIR.steps.length} issues · ${result.telemetry.entitiesAliased} entities aliased · ${result.telemetry.savingsPct}% tokens saved`,
@@ -109,6 +121,7 @@ export async function extractContext(opts: ExtractOptions): Promise<ScrubResult 
     tokens: result.telemetry.compiledIrTokens,
     draftId: result.draftId,
     detail: `${raw.source === 'demo' ? 'Sample Enterprise Workspace' : `Jira ${raw.projectKey}`} · Teamwork Graph: ${raw.teamworkGraph?.status ?? 'n/a'}`,
+    ...vis,
   });
   return { ...result, source: raw.source, teamworkGraph: { status: raw.teamworkGraph?.status ?? 'not_requested', linkedItems: raw.teamworkGraph?.relations.length ?? 0, note: raw.teamworkGraph?.note } };
 }
@@ -188,13 +201,14 @@ export async function configureOsProfile(p: ActionPayload, caller?: string) {
   const dag = verifyTaskDag({ osProfile: json, tasks: [{ id: 'probe', triggerEvent: 'sim:started', completionPredicate: { stateKey: 'mail:sent_count' }, successNextState: 'debrief_pass', weight: 100 }] }).filter((e) => e.path.startsWith('osProfile.phoneAlerts'));
   errors.push(...dag);
   errors.push(...(await rescanForPii(JSON.stringify(json), draftId)).map((l) => ({ gate: 'PII_RESCAN' as const, path: `osProfile.${l.path}`, code: 'PII_LEAK', fix: `Replace the raw ${l.type} (${l.maskedPreview}) with its typed alias.` })));
+  const vis = draftVisibility(d.draft, d.owner);
   if (errors.length) {
-    await appendFeed({ kind: 'mcp_call', title: `configure-os-profile FAILED (${errors.length} errors)`, status: 'error', draftId });
+    await appendFeed({ kind: 'mcp_call', title: `configure-os-profile FAILED (${errors.length} errors)`, status: 'error', draftId, ...vis });
     return { status: 'FAILED', errorCount: errors.length, errors };
   }
   const os = parsed.data!;
   await store().set(`draft:${draftId}:os`, os);
-  await appendFeed({ kind: 'mcp_call', title: `configure-os-profile: ${os.skin} · ${os.enabledApps.length} apps · ${os.vfsFiles.length} VFS files staged`, status: 'ok', draftId });
+  await appendFeed({ kind: 'mcp_call', title: `configure-os-profile: ${os.skin} · ${os.enabledApps.length} apps · ${os.vfsFiles.length} VFS files staged`, status: 'ok', draftId, ...vis });
   // Hand back exactly what tasks may reference, so Gate 4 passes on the first finalize.
   const view = { osProfile: os };
   return {
@@ -255,12 +269,13 @@ export async function wireInobCharacters(p: ActionPayload, caller?: string) {
     });
   }
   errors.push(...(await rescanForPii(JSON.stringify(json), draftId)).map((l) => ({ gate: 'PII_RESCAN' as const, path: `inobCharacters${l.path.startsWith('[') ? '' : '.'}${l.path}`, code: 'PII_LEAK', fix: `Replace the raw ${l.type} (${l.maskedPreview}) with its typed alias.` })));
+  const vis = draftVisibility(d.draft, d.owner);
   if (errors.length) {
-    await appendFeed({ kind: 'mcp_call', title: `wire-inob-characters FAILED (${errors.length} errors)`, status: 'error', draftId });
+    await appendFeed({ kind: 'mcp_call', title: `wire-inob-characters FAILED (${errors.length} errors)`, status: 'error', draftId, ...vis });
     return { status: 'FAILED', errorCount: errors.length, errors };
   }
   await store().set(`draft:${draftId}:inob`, parsed.data);
-  await appendFeed({ kind: 'mcp_call', title: `wire-inob-characters: ${parsed.data!.length} INOB character(s) bound to GLB rigs`, status: 'ok', draftId });
+  await appendFeed({ kind: 'mcp_call', title: `wire-inob-characters: ${parsed.data!.length} INOB character(s) bound to GLB rigs`, status: 'ok', draftId, ...vis });
   return {
     status: 'STAGED',
     draftId,
@@ -293,8 +308,9 @@ export async function publishJiraDebrief(p: ActionPayload, caller?: string) {
   if (!/^attempt_[A-Za-z0-9]{4,40}$/.test(attemptId)) return { status: 'FAILED', error: 'Unknown attemptId format.' };
   const card = await store().get<Scorecard>(`attempt:${attemptId}`);
   if (!card) return { status: 'FAILED', error: 'Attempt not found. The trainee must finish a simulation first.' };
-  if (!ownedBy(card, await accountIdFrom(caller))) return { status: 'FAILED', error: 'Only the trainee who played this attempt can publish it.' };
+  const callerId = await accountIdFrom(caller);
+  if (!ownedBy(card, callerId)) return { status: 'FAILED', error: 'Only the trainee who played this attempt can publish it.' };
   const posted = await postScorecardComment(issueKey, card, (await compiledEntry(card.cartridgeId))?.draftId || undefined);
-  await appendFeed({ kind: 'mcp_call', title: `publish-jira-debrief: scorecard posted to ${issueKey} (${card.overallScore}/100)`, status: 'ok' });
+  await appendFeed({ kind: 'mcp_call', title: `publish-jira-debrief: scorecard posted to ${issueKey} (${card.overallScore}/100)`, status: 'ok', restricted: true, ownerAccountId: callerId, sourceJiraProject: issueKey.split('-')[0] });
   return { status: 'POSTED', ...posted, overallScore: card.overallScore, verdict: card.verdict };
 }

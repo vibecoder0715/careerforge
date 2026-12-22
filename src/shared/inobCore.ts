@@ -169,7 +169,14 @@ function speechPass(input: string): string {
   s = s.replace(/!?\[([^\]]*)\]\(([^)]*)\)/g, '$1');
   // Only real HTML tags: "effort < 3 and impact > 4" is a sentence, not markup.
   s = s.replace(/<\/?[A-Za-z][^>]*>/g, ' ');
-  s = s.replace(URL_RE, ' the link ').replace(WWW_RE, ' the link ');
+  s = s.replace(URL_RE, (m) => {
+    const trail = /([.,;:!?)]+)$/.exec(m)?.[1] ?? '';
+    return ` the link${trail} `;
+  });
+  s = s.replace(WWW_RE, (m) => {
+    const trail = /([.,;:!?)]+)$/.exec(m)?.[1] ?? '';
+    return ` the link${trail} `;
+  });
   s = s.replace(/^[ \t]*#{1,6}[ \t]*/gm, '');
   s = s.replace(/^[ \t]*[-*+][ \t]+(.*)$/gm, (_m, item: string) => (/[.!?]\s*$/.test(item) ? item : item + '.'));
   s = s.replace(EMOJI_RE, ' ');

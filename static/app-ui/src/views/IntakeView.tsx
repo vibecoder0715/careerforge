@@ -278,7 +278,7 @@ export function IntakeView({ state, refresh, navigate, scrub, setScrub, onPlay }
               <span>Drop SOP files here (.md, .txt)</span>
               <label className="btn-outlined" style={{ padding: '5px 12px', fontSize: 12.5 }}>
                 Browse
-                <input type="file" accept=".md,.markdown,.txt,text/plain,text/markdown" multiple hidden onChange={(e) => e.target.files && void addFiles(e.target.files)} />
+                <input type="file" accept=".md,.markdown,.txt,text/plain,text/markdown" multiple hidden onChange={(e) => { if (e.target.files) void addFiles(e.target.files); e.target.value = ''; }} />
               </label>
             </div>
             {sops.length > 0 && (

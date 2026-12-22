@@ -135,4 +135,40 @@ describe('scrubContextDeterministically — typed aliasing', () => {
     expect(result.workflowIR.steps).toEqual([]);
     expect(result.telemetry.entitiesAliased).toBe(0);
   });
+
+  it('catches credentialed URIs, accented names, and national phones without corrupting tech terms, compound labels, or shift/port ranges', () => {
+    const engine = new AliasEngine();
+    const text = [
+      'Deploy ASP.NET + Socket.io service on ports 8000-8080 during shift 0900-1700.',
+      'Fix Customer-Facing Portal and Patient-Portal Login timeout.',
+      'Contact: Chloé Martin, Owner - José García.',
+      'DB postgres://admin:S3cr3tPass@db.acme.internal:5432/prod and https://ops:TopSecret99@ci.acme.internal/hook',
+      'Phones: 012-3456789, 07700 900123, 9123-4567.',
+    ].join('\n');
+    const out = engine.scrub(text);
+    expect(out).toContain('ASP.NET');
+    expect(out).toContain('Socket.io');
+    expect(out).toContain('8000-8080');
+    expect(out).toContain('0900-1700');
+    expect(out).toContain('Customer-Facing Portal');
+    expect(out).toContain('Patient-Portal Login');
+    expect(out).not.toMatch(/Chloé|Martin|José|García|S3cr3tPass|TopSecret99|012-3456789|07700 900123|9123-4567/);
+    expect(out).toMatch(/Contact: \[PERSON_1\], Owner - \[PERSON_2\]/);
+    expect(out).toMatch(/\[SECRET_1\].*\[SECRET_2\]/);
+    expect(scanForPii(JSON.stringify({ msg: 'postgres://admin:S3cr3tPass@db.internal/x and Chloé Martin' }), engine.piiMap()).map((l) => l.type)).toEqual(
+      expect.arrayContaining(['SECRET', 'PERSON']),
+    );
+  });
+
+  it('seedFromPiiMap reuses exact source aliases when scrubbing play-time trainee turns', () => {
+    const core = scrubContextCore(buildDemoWorkspace(), 'd_seed');
+    const play = new AliasEngine();
+    play.seedFromPiiMap(core.piiMap);
+    const out = play.scrub('Can I tell Sarah that Northwind wants a discount?');
+    const sarah = Object.entries(core.piiMap.aliases).find(([, v]) => v === 'Sarah Chen')?.[0];
+    const northwind = Object.entries(core.piiMap.aliases).find(([, v]) => v === 'Northwind Logistics Ltd')?.[0];
+    expect(out).toContain(sarah!);
+    expect(out).toContain(northwind!);
+    expect(out).not.toMatch(/Sarah|Northwind/);
+  });
 });

@@ -112,6 +112,7 @@ const IPV4_RE = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
 // The '::' form also needs a digit and 6+ chars, so words like "Note::" or "cafe::" are untouched.
 const IPV6_RE = /(?<![\w:])(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}(?![\w:])|(?<![\w:])(?=[0-9a-f:]*\d)(?=[0-9a-f:]{6,})(?:[0-9a-f]{1,4}:){1,6}:(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,5})?(?![\w:])/gi;
 const HOSTNAME_RE = /\b(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:com|net|org|io|internal|local|corp|lan|cloud|dev|ai|co|my|sg|uk|us|biz|intra)\b/gi;
+const TECH_TOKEN_ALLOWLIST = new Set(['asp.net', 'vb.net', 'socket.io', 'draw.io', 'paint.net', 'ethers.io']);
 const SSN_RE = /\b\d{3}-\d{2}-\d{4}\b/g;
 const IC_RE = /\b\d{6}-\d{2}-\d{4}\b/g;
 const CARD_RE = /\b(?:\d{4}[ -]){3}\d{4}\b/g;
@@ -119,10 +120,12 @@ const EMP_ID_RE = /\b(?:EMP|EID|STAFF|EMPID|NRIC)[-_ #:]?\d{3,}\b/gi;
 // Singapore NRIC/FIN: letter + 7 digits + checksum letter (S8812345D).
 const NRIC_RE = /\b[STFGM]\d{7}[A-Z]\b/g;
 const MRN_RE = /\bMRN[:#\s-]*\d{4,}\b/gi;
+// Unicode proper-noun word: supports accented names (Chloé Martin, José García, Renée Müller).
+const CAP_WORD = String.raw`\p{Lu}\p{Ll}+`;
 // An explicit label is required, so "Fix Patient Portal Login" is not read as a patient name. A dash
 // counts only after a space, so the compound "Patient-Portal Login" is not a label either.
 // Spaces/tabs only: the name never spans a line break, so "Patient: Maria Lopez\nGiven ..." keeps the Given line.
-const PATIENT_RE = /\b[Pp]atient(?:[ \t]+name)?(?:[ \t]*:|[ \t]+-)[ \t]*([A-Z][a-z]+(?:[ \t]+[A-Z][a-z]+){1,2})/g;
+const PATIENT_RE = new RegExp(String.raw`\b[Pp]atient(?:[ \t]+name)?(?:[ \t]*:|[ \t]+-)[ \t]*(${CAP_WORD}(?:[ \t]+${CAP_WORD}){1,2})`, 'gu');
 // Separators are spaces, tabs or dashes only: a phone never spans a line break, so numbers on
 // adjacent lines cannot merge into one alias and swallow a Gherkin line.
 const PHONE_RE = /(?<![\w.])(?:\+\d{1,3}[ \t-]?)?(?:\(?\d{1,4}\)?[ \t-])?\d{3,4}[ \t-]\d{3,4}(?:[ \t-]\d{2,4})?(?!\w)(?!\.\d)/g;
@@ -131,9 +134,24 @@ const PHONE_RE = /(?<![\w.])(?:\+\d{1,3}[ \t-]?)?(?:\(?\d{1,4}\)?[ \t-])?\d{3,4}
 const NATIONAL_PHONE_RE = /(?<![\w.])0\d{1,4}[ \t-]\d{6,8}(?!\w|\.\d)/g;
 const E164_RE = /(?<![\w.+])\+\d{8,15}(?!\d|\.\d)|(?<![\w.])\d{3}\.\d{3}\.\d{4}(?![\d.])/g;
 const YEAR_RANGE_RE = /^(?:19|20)\d{2}[\s-](?:19|20)\d{2}$/;
+const isTimeOrPortRange = (m: string): boolean => {
+  const parts = /^(\d{4})-(\d{4})$/.exec(m.trim());
+  if (!parts) return false;
+  const a = Number(parts[1]), b = Number(parts[2]);
+  const aTime = Math.floor(a / 100) <= 23 && a % 100 <= 59;
+  const bTime = Math.floor(b / 100) <= 23 && b % 100 <= 59;
+  if (aTime && bTime && a < b) return true; // 24h shift/window (0900-1700, 0830-1730)
+  if (a >= 1024 && b >= a && b - a <= 100 && a % 100 === 0) return true; // port range (8000-8080, 3000-3010)
+  return false;
+};
 const ALL_SECRETS_RE = new RegExp(SECRET_PATTERNS.map((p) => `(?:${p.re.source})`).join('|'), 'g');
-const NAME_BEFORE_EMAIL_RE = /\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,2})\s*[(<]\s*(?:\[EMAIL_\d+\]|[A-Za-z0-9._%+\-]+@)/g;
-const LABELLED_NAME_RE = /\b(?:Buyer|Contact|Owner|Customer|Client|Champion|Sponsor|Candidate|Mentor|Attendee|Requester|Approver)\s*[:\-]\s*([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,2})/g;
+const NAME_BEFORE_EMAIL_RE = new RegExp(String.raw`\b(${CAP_WORD}(?:[ \t]+${CAP_WORD}){1,2})[ \t]*[(<][ \t]*(?:\[EMAIL_\d+\]|[A-Za-z0-9._%+\-]+@)`, 'gu');
+// Same explicit-label rule as PATIENT_RE: "Customer-Facing Portal" is a compound noun, not a name,
+// and spaces/tabs only so names never capture across a line break.
+const LABELLED_NAME_RE = new RegExp(
+  String.raw`\b(?:Buyer|Contact|Owner|Customer|Client|Champion|Sponsor|Candidate|Mentor|Attendee|Requester|Approver)(?:[ \t]*:|[ \t]+-)[ \t]*(${CAP_WORD}(?:[ \t]+${CAP_WORD}){1,2})`,
+  'gu',
+);
 // The number may not run into letters or more digits ("$5kg", "USD3x"). CAD and RM double as
 // "computer-aided design" and "room", so they count only with thousands separators or decimals.
 const AMOUNT_NUM = String.raw`\d+(?:,\d{3})*(?:\.\d+)?`;
@@ -145,12 +163,12 @@ const AMOUNT_RE = new RegExp(
     String.raw`|\b${AMOUNT_NUM}\s?(?:USD|EUR|GBP|SGD|MYR|AUD|dollars)\b`,
   'g',
 );
-const MENTION_RE = /@([A-Z][a-z]+(?:\s[A-Z][a-z]+)?)/g;
-const HONORIFIC_RE = /\b(?:Mr|Mrs|Ms|Dr|Prof)\.?\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/g;
-const GREETING_RE = /\b(?:Hi|Hello|Hey|Dear|Thanks|Thank you|Cheers|Regards|Best),?\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\b/g;
+const MENTION_RE = new RegExp(String.raw`@(${CAP_WORD}(?:[ \t]${CAP_WORD})?)`, 'gu');
+const HONORIFIC_RE = new RegExp(String.raw`\b(?:Mr|Mrs|Ms|Dr|Prof)\.?[ \t]+(${CAP_WORD}(?:[ \t]+${CAP_WORD})?)`, 'gu');
+const GREETING_RE = new RegExp(String.raw`\b(?:Hi|Hello|Hey|Dear|Thanks|Thank you|Cheers|Regards|Best),?[ \t]+(${CAP_WORD}(?:[ \t]+${CAP_WORD})?)\b`, 'gu');
 // A greeting addressed to a shift or group ("Hello Night Shift", "Hi Ops Desk") is not a name.
 const GREETING_COMMON_WORDS = new Set(['Night', 'Shift', 'Day', 'Morning', 'Evening', 'Team', 'Crew', 'Desk', 'Floor', 'Squad', 'Support', 'Ops', 'Sales', 'Folks', 'All', 'Everyone']);
-const ROLE_CUE_RE = /\b([A-Z][a-z]+\s+[A-Z][a-z]+)\s*\((?:[A-Z][A-Za-z ]{2,30})\)/g;
+const ROLE_CUE_RE = new RegExp(String.raw`\b(${CAP_WORD}[ \t]+${CAP_WORD})[ \t]*\((?:[A-Z][A-Za-z ]{2,30})\)`, 'gu');
 const ESCAPE = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 function clientLetter(n: number): string {
@@ -174,10 +192,28 @@ export class AliasEngine {
   readonly aliases: Record<string, string> = {};
   readonly variants = new Map<string, string>();
   readonly roles = new Map<string, Set<string>>();
-  /** Forms from strong signals (Jira user fields, mentions, org patterns, blocklist) that are also matched in any case. */
-  private strongForms = new Set<string>();
   /** Customer blocklist terms: matched in any case even when they are a single word. */
   private anyCase = new Set<string>();
+
+  /** Seed aliases/variants from a stored pii-map so play-time scrubbing reuses exact cartridge aliases. */
+  seedFromPiiMap(map: PiiMap | undefined): void {
+    if (!map) return;
+    for (const [alias, original] of Object.entries(map.aliases ?? {})) {
+      this.reserve(alias);
+      const clean = original.trim();
+      const type = alias.slice(1, alias.indexOf('_'));
+      if (clean && type) {
+        this.byKey.set(`${type}:${clean.toLowerCase()}`, alias);
+        this.aliases[alias] = clean;
+        this.variants.set(clean, alias);
+      }
+    }
+    for (const [form, alias] of map.variants ?? []) {
+      this.reserve(alias);
+      if (form && alias && !this.variants.has(form)) this.variants.set(form, alias);
+    }
+    for (const term of map.anyCase ?? []) if (term) this.anyCase.add(term);
+  }
 
   alias(type: AliasType, original: string): string {
     const clean = original.trim();
@@ -192,13 +228,12 @@ export class AliasEngine {
     return alias;
   }
 
-  registerPerson(name: string | undefined | null, role?: string, withParts = true, strong = true): string | null {
+  registerPerson(name: string | undefined | null, role?: string, withParts = true): string | null {
     const clean = (name ?? '').replace(/\s+/g, ' ').trim();
     if (!clean || clean.length < 3 || /^\[/.test(clean)) return null;
     const alias = this.alias('PERSON', clean);
-    if (strong) this.strongForms.add(clean);
     if (withParts) for (const part of clean.split(' ')) {
-      if (part.length >= 3 && /^[A-Z][a-z'\-]+$/.test(part) && !NAME_STOPWORDS.has(part) && !this.variants.has(part)) this.variants.set(part, alias);
+      if (part.length >= 3 && /^\p{Lu}[\p{Ll}'\-]+$/u.test(part) && !NAME_STOPWORDS.has(part) && !this.variants.has(part)) this.variants.set(part, alias);
     }
     if (role) {
       const set = this.roles.get(alias) ?? new Set<string>();
@@ -212,7 +247,6 @@ export class AliasEngine {
     const clean = name.replace(/\s+/g, ' ').trim();
     if (!clean || clean.length < 3) return null;
     const alias = this.alias('CLIENT', clean);
-    this.strongForms.add(clean);
     if (anyCase) this.anyCase.add(clean);
     const words = clean.split(' ');
     // Short forms ("Acme Retail", "Acme") refer to the same client.
@@ -220,7 +254,6 @@ export class AliasEngine {
       const short = words.slice(0, i).join(' ');
       if (short.length >= 4 && !NAME_STOPWORDS.has(short) && !this.variants.has(short)) {
         this.variants.set(short, alias);
-        this.strongForms.add(short);
       }
     }
     return alias;
@@ -236,8 +269,7 @@ export class AliasEngine {
         const first = cand.split(' ')[0]!;
         if (re === GREETING_RE && cand.split(/\s+/).every((w) => GREETING_COMMON_WORDS.has(w))) continue;
         // A sign-off like "Best Practices" is a weak cue: alias the phrase, never its single words.
-        // Only @mentions count as strong; weak single words stay case-sensitive so "practices" survives.
-        if (!NAME_STOPWORDS.has(first)) this.registerPerson(cand, undefined, re !== GREETING_RE, re === MENTION_RE);
+        if (!NAME_STOPWORDS.has(first)) this.registerPerson(cand, undefined, re !== GREETING_RE);
       }
     }
     ORG_RE.lastIndex = 0;
@@ -254,7 +286,6 @@ export class AliasEngine {
     while ((p = PATIENT_RE.exec(text))) {
       const name = p[1]!.replace(/\s+/g, ' ').trim();
       const alias = this.alias('PATIENT', name);
-      this.strongForms.add(name);
       for (const part of name.split(' ')) if (part.length >= 3 && !NAME_STOPWORDS.has(part) && !this.variants.has(part)) this.variants.set(part, alias);
     }
   }
@@ -303,7 +334,7 @@ export class AliasEngine {
     HOSTNAME_RE.lastIndex = 0;
     s = s.replace(HOSTNAME_RE, (h) => {
       const lower = h.toLowerCase();
-      if (isPublicHost(lower)) return h;
+      if (isPublicHost(lower) || TECH_TOKEN_ALLOWLIST.has(lower)) return h;
       return this.alias(PRIVATE_HOST_RE.test(lower) ? 'HOST' : 'DOMAIN', lower);
     });
     s = this.replaceRe(s, MRN_RE, 'MRN');
@@ -315,7 +346,7 @@ export class AliasEngine {
     s = this.replaceRe(s, AMOUNT_RE, 'AMOUNT');
     s = this.replaceRe(s, E164_RE, 'PHONE');
     s = this.replaceRe(s, NATIONAL_PHONE_RE, 'PHONE');
-    s = this.replaceRe(s, PHONE_RE, 'PHONE', (m) => m.replace(/\D/g, '').length >= 7 && !YEAR_RANGE_RE.test(m.trim()));
+    s = this.replaceRe(s, PHONE_RE, 'PHONE', (m) => m.replace(/\D/g, '').length >= 7 && !YEAR_RANGE_RE.test(m.trim()) && !isTimeOrPortRange(m));
     this.discover(s);
     s = this.replaceVariants(s);
     return s.replace(/\u0001(\d+)\u0002/g, (_m, i) => kept[Number(i)] ?? '');
@@ -326,7 +357,7 @@ export class AliasEngine {
     const forms = [...this.variants.keys()].filter((f) => f.length >= 3).sort((a, b) => b.length - a.length);
     if (!forms.length) return s;
     // Underscore counts as a boundary so identifiers like Northwind_Renewal_Q4 are aliased too.
-    const re = new RegExp(`(?<![A-Za-z0-9\\[])(${forms.map(ESCAPE).join('|')})(?![A-Za-z0-9\\]])`, 'g');
+    const re = new RegExp(`(?<![\\p{L}\\p{N}\\[])(${forms.map(ESCAPE).join('|')})(?![\\p{L}\\p{N}\\]])`, 'gu');
     // Names and org forms are matched case-sensitively (proper nouns) to avoid eating common words;
     // multi-word forms of 6+ chars and blocklist terms are also matched in any case ("sarah chen", "NORTHWIND").
     // Same rule as the Gate 3 rescanner (piiRescanner.scanForPii), so scrubbed output never fails Gate 3.
@@ -334,7 +365,7 @@ export class AliasEngine {
     const multi = forms.filter((f) => this.anyCase.has(f) || (f.includes(' ') && f.length >= 6));
     if (multi.length) {
       const lower = new Map(multi.map((f) => [f.toLowerCase(), this.variants.get(f)!]));
-      const ci = new RegExp(`(?<![A-Za-z0-9\\[])(${multi.map(ESCAPE).join('|')})(?![A-Za-z0-9\\]])`, 'gi');
+      const ci = new RegExp(`(?<![\\p{L}\\p{N}\\[])(${multi.map(ESCAPE).join('|')})(?![\\p{L}\\p{N}\\]])`, 'giu');
       out = out.replace(ci, (m) => lower.get(m.toLowerCase()) ?? m);
     }
     return out;

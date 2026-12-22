@@ -10,6 +10,8 @@ import { scrubContextDeterministically } from '../src/privacy/piiScrubber';
 import { buildDemoWorkspace } from '../src/jira/demoSeeder';
 import { compileFromIR } from '../src/compiler/irCompiler';
 import { fetchTier2Contracts, getTier1Menu } from '../src/mcp/contractLoader';
+import { appendFeed } from '../src/mcp/feed';
+import { resolverHandler } from '../src/index';
 import salesSample from '../src/samples/sample-sales-cartridge.json';
 import analystSample from '../src/samples/sample-analyst-cartridge.json';
 
@@ -174,5 +176,35 @@ describe('dagVerifier — 4-point task DAG checks', () => {
     );
     expect(l1.passedTasks).toEqual(['t_med_1', 't_med_2']);
     expect(l1.deterministicScore).toBe(100);
+  });
+
+  it('compileFromIR breaks circular Jira issue dependencies so 1-click Compile still passes all 5 gates', async () => {
+    const scrub = await scrubContextDeterministically(buildDemoWorkspace(), { draftId: 'draft_cycle' });
+    const ir = clone(scrub.workflowIR);
+    // Inject a bidirectional cycle s1 <-> s2 (valid in Jira, fatal to Gate 4 if not broken).
+    ir.steps[0]!.dependsOn = [ir.steps[1]!.id];
+    ir.steps[1]!.dependsOn = [ir.steps[0]!.id];
+    const cartridge = compileFromIR(ir, { domainPack: 'occ-02-biz-sales-hr', skin: 'windows' });
+    expect(verifyTaskDag(cartridge)).toEqual([]);
+    const res = await finalizeAndVerify({ draftId: scrub.draftId, cartridge }, { persist: false });
+    expect(res.status).toBe('PASS');
+  });
+
+  it('execution feed and verify:latest isolate restricted Jira events from other users', async () => {
+    await appendFeed({ kind: 'system', title: 'Public system event', status: 'ok' });
+    await appendFeed({ kind: 'mcp_call', title: 'Secret HRX project build', status: 'ok', restricted: true, ownerAccountId: 'acct-owner', sourceJiraProject: 'HRX' });
+    const res = await finalizeAndVerify({ cartridge: salesSample, draftId: 'draft_none' }, { persist: false, record: true, ownerAccountId: 'acct-owner', origin: 'compiled' });
+    expect(res.status).toBe('PASS');
+    const callResolver = resolverHandler as unknown as (
+      req: { call: { functionKey: string; payload: Record<string, unknown> }; context: Record<string, unknown> },
+      runtime: { principal: { accountId: string } },
+    ) => Promise<{ ok: boolean; data?: { feed: Array<{ title: string }>; latestVerification: unknown } }>;
+    const ownerView = await callResolver({ call: { functionKey: 'listExecutionFeed', payload: {} }, context: {} }, { principal: { accountId: 'acct-owner' } });
+    const outsiderView = await callResolver({ call: { functionKey: 'listExecutionFeed', payload: {} }, context: {} }, { principal: { accountId: 'acct-outsider' } });
+    expect(ownerView.data?.feed.map((f) => f.title)).toContain('Secret HRX project build');
+    expect(ownerView.data?.latestVerification).not.toBeNull();
+    expect(outsiderView.data?.feed.map((f) => f.title)).toContain('Public system event');
+    expect(outsiderView.data?.feed.map((f) => f.title)).not.toContain('Secret HRX project build');
+    expect(outsiderView.data?.latestVerification).toBeNull();
   });
 });

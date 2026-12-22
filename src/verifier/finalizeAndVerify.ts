@@ -12,7 +12,7 @@ import { verifyTaskDag } from './dagVerifier';
 import { runBrain3dProbe, type ProbeSummary } from './brain3dProbe';
 import { MAX_LLM_FALLBACKS, MAX_TTS_FALLBACKS, PROVIDER_CAPABILITY, allSlots, providersFor, type Capability } from '../vault/secretVault';
 import { newId, store } from '../storage/store';
-import { appendFeed } from '../mcp/feed';
+import { appendFeed, type FeedVisibility } from '../mcp/feed';
 import { compileFromIR } from '../compiler/irCompiler';
 import { redactSecrets } from '../shared/secretPatterns';
 import type { ScrubTelemetry, WorkflowIR } from '../privacy/piiScrubber';
@@ -223,9 +223,28 @@ export interface FinalizeOptions {
 export async function finalizeAndVerify(input: { draftId?: string; cartridgeJson?: unknown; cartridge?: unknown }, opts: FinalizeOptions = {}): Promise<FinalizeResult> {
   const draftId = String(input.draftId ?? '').trim();
   const record = opts.record ?? opts.persist !== false;
+  const draftRecord = draftId ? await store().get<Loose>(`draft:${draftId}`) : undefined;
+  const userContent = (Array.isArray(draftRecord?.workflowIR?.supplementalNotes) && draftRecord.workflowIR.supplementalNotes.length > 0) || input.cartridge === undefined;
+  const draftSourceKind: 'jira' | 'demo' | undefined = draftRecord?.source === 'jira' ? 'jira' : draftRecord?.source === 'demo' && !userContent ? 'demo' : undefined;
+  const draftProject = draftSourceKind === 'jira' && typeof draftRecord?.workflowIR?.sourceProjectKey === 'string' ? String(draftRecord.workflowIR.sourceProjectKey).slice(0, 40) : undefined;
+  const feedVis: FeedVisibility =
+    opts.origin === 'sample' || opts.origin === 'template' || draftSourceKind === 'demo'
+      ? {}
+      : draftRecord || opts.ownerAccountId
+        ? {
+            restricted: true,
+            ...(opts.ownerAccountId ? { ownerAccountId: opts.ownerAccountId } : draftRecord?.ownerAccountId ? { ownerAccountId: String(draftRecord.ownerAccountId) } : {}),
+            ...(draftProject ? { sourceJiraProject: draftProject } : {}),
+          }
+        : {};
+  const saveLatestVerification = async (payload: Record<string, unknown>) => {
+    const tagged = { ...payload, ...feedVis };
+    await store().set('verify:latest', tagged);
+    if (opts.ownerAccountId && !opts.ownerAccountId.startsWith('unknown')) await store().set(`verify:latest:${opts.ownerAccountId}`, tagged);
+  };
   const fail1 = async (code: string, fix: string): Promise<FinalizeResult> => {
     const errors: VerifierError[] = [{ gate: 'SCHEMA', path: '(root)', code, fix }];
-    if (record) await appendFeed({ kind: 'verifier', title: `finalize-and-verify FAILED (${code})`, status: 'error', draftId });
+    if (record) await appendFeed({ kind: 'verifier', title: `finalize-and-verify FAILED (${code})`, status: 'error', draftId, ...feedVis });
     // Gates 2-5 never ran: report them as SKIPPED, not as passed.
     return { status: 'FAILED', errorCount: 1, errors, gates: GATE_NAMES.map((name, i) => ({ gate: i + 1, name, status: i === 0 ? 'FAIL' : 'SKIPPED', errorCount: i === 0 ? 1 : 0 })) };
   };
@@ -287,8 +306,8 @@ export async function finalizeAndVerify(input: { draftId?: string; cartridgeJson
 
   if (errors.length) {
     if (record) {
-      await appendFeed({ kind: 'verifier', title: `finalize-and-verify FAILED: ${errors.length} error(s) in ${gates.filter((g) => g.status === 'FAIL').map((g) => g.name).join(', ')}`, status: 'error', draftId, detail: errors.slice(0, 6).map((x) => `${x.code} @ ${x.path}`).join('; ') });
-      await store().set('verify:latest', { at: Date.now(), status: 'FAILED', gates, errors: errors.slice(0, 50), probe: probe.summary, draftId });
+      await appendFeed({ kind: 'verifier', title: `finalize-and-verify FAILED: ${errors.length} error(s) in ${gates.filter((g) => g.status === 'FAIL').map((g) => g.name).join(', ')}`, status: 'error', draftId, detail: errors.slice(0, 6).map((x) => `${x.code} @ ${x.path}`).join('; '), ...feedVis });
+      await saveLatestVerification({ at: Date.now(), status: 'FAILED', gates, errors: errors.slice(0, 50), probe: probe.summary, draftId });
     }
     return { status: 'FAILED', errorCount: errors.length, errors: errors.slice(0, MAX_RETURNED_ERRORS), gates, probe: probe.summary };
   }
@@ -308,12 +327,8 @@ export async function finalizeAndVerify(input: { draftId?: string; cartridgeJson
     // Bundled templates are served before KVS (tpl-*), so a build that kept a template id gets a new one.
     if (origin === 'compiled' && (reserved || priorTaken || /^(?:sample-|tpl-|occ-\d\d-)/.test(cartridgeId))) cartridgeId = `${cartridgeId.slice(0, 50)}_${newId('b').slice(2)}`.slice(0, 80);
     // Visibility source comes from the server-side draft, never from the agent-written cartridge.
-    const draft = draftId ? await store().get<Loose>(`draft:${draftId}`) : undefined;
-    // A sample-workspace build is site-visible only when it holds nothing the user supplied: no
-    // uploaded SOP text and no agent-written cartridge (the Studio compiler passes input.cartridge).
-    const userContent = (Array.isArray(draft?.workflowIR?.supplementalNotes) && draft.workflowIR.supplementalNotes.length > 0) || input.cartridge === undefined;
-    const sourceKind: 'jira' | 'demo' | undefined = draft?.source === 'jira' ? 'jira' : draft?.source === 'demo' && !userContent ? 'demo' : undefined;
-    const sourceJiraProject = sourceKind === 'jira' && typeof draft?.workflowIR?.sourceProjectKey === 'string' ? String(draft.workflowIR.sourceProjectKey).slice(0, 40) : undefined;
+    const sourceKind = draftSourceKind;
+    const sourceJiraProject = draftProject;
     const access = {
       ...(opts.ownerAccountId ? { ownerAccountId: opts.ownerAccountId } : {}),
       ...(sourceKind ? { sourceKind } : {}),
@@ -343,8 +358,8 @@ export async function finalizeAndVerify(input: { draftId?: string; cartridgeJson
     await store().set('cartridges:index', next);
   }
   if (record) {
-    await store().set('verify:latest', { at: Date.now(), status: 'PASS', gates, errors: [], probe: probe.summary, draftId, cartridgeId });
-    await appendFeed({ kind: 'verifier', title: `finalize-and-verify PASS: 5/5 gates · ${cartridge.title}`, status: 'ok', draftId, detail: `Cartridge ${cartridgeId} · ${cartridge.osProfile.skin} · probe ${probe.summary.connectivityMode}${probe.summary.model ? ` (${probe.summary.model})` : ''}` });
+    await saveLatestVerification({ at: Date.now(), status: 'PASS', gates, errors: [], probe: probe.summary, draftId, cartridgeId });
+    await appendFeed({ kind: 'verifier', title: `finalize-and-verify PASS: 5/5 gates · ${cartridge.title}`, status: 'ok', draftId, detail: `Cartridge ${cartridgeId} · ${cartridge.osProfile.skin} · probe ${probe.summary.connectivityMode}${probe.summary.model ? ` (${probe.summary.model})` : ''}`, ...feedVis });
   }
   return { status: 'PASS', cartridgeId, verificationSummary: { gates, probe: probe.summary }, telemetry };
 }

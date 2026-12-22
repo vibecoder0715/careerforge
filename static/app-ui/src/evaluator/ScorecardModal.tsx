@@ -13,7 +13,7 @@ interface Props {
   onRetry: () => void;
 }
 
-const ISSUE_KEY_RE = /^[A-Z][A-Z0-9_]{1,9}-\d{1,7}$/;
+const ISSUE_KEY_RE = /^[A-Z][A-Z0-9_]{0,19}-\d{1,9}$/;
 
 /** End-of-shift 2-layer scorecard: Layer 1 Gherkin checks + Layer 2 competency rubric. */
 export function ScorecardModal({ scorecard: sc, cartridge, defaultIssueKey, onClose, onRetry }: Props) {

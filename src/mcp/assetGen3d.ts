@@ -29,6 +29,20 @@ async function patchRegistry(patches: Map<string, Partial<GeneratedAsset>>): Pro
   return saveRegistry(fresh.map((x) => (patches.has(x.glbModelId) ? { ...x, ...patches.get(x.glbModelId) } : x)));
 }
 
+/** Restricts GLB downloads to HTTPS URLs on the exact provider hosts declared in manifest.yml. */
+export function isAllowedDownloadUrl(rawUrl: string | undefined, provider: 'tripo' | 'meshy'): boolean {
+  if (!rawUrl) return false;
+  try {
+    const u = new URL(rawUrl);
+    if (u.protocol !== 'https:' || u.username || u.password) return false;
+    const h = u.hostname.toLowerCase();
+    if (provider === 'meshy') return h === 'assets.meshy.ai' || h === 'api.meshy.ai';
+    return h === 'tripo3d.ai' || h.endsWith('.tripo3d.ai') || h === 'tripo3d.com' || h.endsWith('.tripo3d.com');
+  } catch {
+    return false;
+  }
+}
+
 async function createTask(provider: 'tripo' | 'meshy', key: string, prompt: string, model?: string): Promise<string> {
   if (provider === 'tripo') {
     const res = await fetch(`${TRIPO}/generation/text-to-model`, { method: 'POST', redirect: 'error', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt, model: model ?? TRIPO_DEFAULT_MODEL }), signal: AbortSignal.timeout(15000) });
@@ -36,7 +50,7 @@ async function createTask(provider: 'tripo' | 'meshy', key: string, prompt: stri
     if (!res.ok || !body.data?.task_id) throw new Error(`Tripo task create failed (HTTP ${res.status})`);
     return body.data.task_id;
   }
-  const res = await fetch(MESHY, { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'preview', prompt, art_style: 'realistic', should_remesh: true }), signal: AbortSignal.timeout(15000) });
+  const res = await fetch(MESHY, { method: 'POST', redirect: 'error', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'preview', prompt, art_style: 'realistic', should_remesh: true }), signal: AbortSignal.timeout(15000) });
   const body = (await res.json().catch(() => ({}))) as { result?: string };
   if (!res.ok || !body.result) throw new Error(`Meshy task create failed (HTTP ${res.status})`);
   return body.result;
@@ -158,16 +172,17 @@ export async function fetchGeneratedAssetChunk(glbModelId: string, chunk: number
   if (!a?.remoteUrl) return { error: 'Asset not ready' };
   const expired = 'The provider has deleted this generated model (download links expire). Generate it again or use a bundled stand-in.';
   if (!isUsableGenerated(a)) return markFailed(a, expired);
-  let res = await fetch(a.remoteUrl, { signal: AbortSignal.timeout(20000) });
+  if (!isAllowedDownloadUrl(a.remoteUrl, a.provider)) return markFailed(a, 'Untrusted asset download host rejected.');
+  let res = await fetch(a.remoteUrl, { redirect: 'error', signal: AbortSignal.timeout(20000) });
   if (res.status === 403 && a.provider === 'tripo') {
     // Tripo returns short-lived signed links: ask the task for a fresh one and retry once.
     await res.body?.cancel().catch(() => undefined);
     const ref = a.secretRef && (await getSlot(a.secretRef))?.provider === 'tripo' ? a.secretRef : 'KEY_3D_TRIPO';
     const secret = await resolveSecret(ref);
     const fresh = secret ? await pollTask('tripo', secret.value, a.taskId, 4000).catch(() => null) : null;
-    if (fresh?.status === 'READY' && fresh.url) {
+    if (fresh?.status === 'READY' && isAllowedDownloadUrl(fresh.url, 'tripo')) {
       await patchRegistry(new Map([[a.glbModelId, { remoteUrl: fresh.url, updatedAt: Date.now(), ...(fresh.expiresAt ? { expiresAt: fresh.expiresAt } : {}) }]]));
-      res = await fetch(fresh.url, { signal: AbortSignal.timeout(15000) });
+      res = await fetch(fresh.url!, { redirect: 'error', signal: AbortSignal.timeout(15000) });
     }
   }
   if (res.status === 403 || res.status === 404 || res.status === 410) {
@@ -186,6 +201,7 @@ export async function fetchGeneratedAssetChunk(glbModelId: string, chunk: number
   if (a.sizeBytes !== buf.length) await patchRegistry(new Map([[a.glbModelId, { sizeBytes: buf.length }]]));
   const size = 3_000_000;
   const chunks = Math.max(1, Math.ceil(buf.length / size));
-  const i = Math.max(0, Math.min(chunks - 1, Math.floor(chunk)));
+  const rawIdx = Number.isFinite(chunk) ? Math.floor(chunk) : 0;
+  const i = Math.max(0, Math.min(chunks - 1, rawIdx));
   return { base64: buf.subarray(i * size, (i + 1) * size).toString('base64'), chunks };
 }

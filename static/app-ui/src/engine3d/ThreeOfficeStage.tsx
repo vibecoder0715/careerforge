@@ -81,6 +81,7 @@ export function ThreeOfficeStage(props: StageProps) {
   }, [props.npcVisuals]);
 
   useEffect(() => {
+    setWebglFailed(false);
     const container = mount.current;
     if (!container) return;
     const cartridge = props.cartridge;
