@@ -1,0 +1,17 @@
+node_modules/
+static/app-ui/node_modules/
+static/app-ui/dist/
+.env
+.env.*
+keypool.env
+*.keypool.env
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+.forge/
+*.log
+coverage/
+.tools/
+FINISHED.md

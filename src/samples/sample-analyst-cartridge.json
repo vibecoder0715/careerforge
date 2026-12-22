@@ -1,0 +1,185 @@
+{
+  "schemaVersion": "2.0",
+  "id": "sample-product-analyst-ubuntu",
+  "title": "Product Analyst Day-1: Triage 3 Client Requests & Pitch a Plan",
+  "targetAudience": "company_intern",
+  "domainPack": "custom",
+  "sourceJiraProject": "PA",
+  "sourceIssueKeys": ["PA-301", "PA-302"],
+  "world": {
+    "roomGlbId": "product_studio_v1",
+    "activePropIds": ["dual_monitor_desk", "desk_laptop", "boardroom_projector", "planning_board", "office_phone", "documents"],
+    "screenMountPropId": "boardroom_projector"
+  },
+  "osProfile": {
+    "skin": "ubuntu",
+    "hostname": "pa-studio-03",
+    "enabledApps": ["terminal", "explorer", "docs", "sheet", "mini_jira", "mail", "phone", "presenter"],
+    "vfsFiles": [
+      {
+        "path": "/home/analyst/requests/client_requests.txt",
+        "mimeType": "text/plain",
+        "content": "REQUEST 1 - [CLIENT_A] (bakery, owner [PERSON_3])\nAbout 100 regulars. Wants posters, ads and a cake website she can update on her phone. Budget [AMOUNT_1].\n\nREQUEST 2 - [CLIENT_B] (cafe, owner [PERSON_4])\nGuest Wi-Fi keeps dropping and the counter till freezes when customers stream video. Needs the fix plus an ordering app in 6 weeks. Budget [AMOUNT_2].\n\nREQUEST 3 - [CLIENT_C] (furniture, owner [PERSON_5])\nThree-metre sofas get stuck in condo lifts. Needs a size check before payment and a delivery time picker. Pays [AMOUNT_3] only if it works.",
+        "editable": false
+      },
+      {
+        "path": "/home/analyst/plan/Priority_Matrix.csv",
+        "mimeType": "text/csv",
+        "content": "Client,Impact (1-5),Effort (1-5),Score,Priority\n[CLIENT_A],4,2,=B2/C2,\n[CLIENT_B],5,3,=B3/C3,\n[CLIENT_C],3,4,=B4/C4,",
+        "editable": true
+      },
+      {
+        "path": "/home/analyst/plan/Tech_Spec.md",
+        "mimeType": "text/markdown",
+        "content": "# Tech Spec — first client to help\n## Why this client is P1 (start with: because ...)\n\n## Client problem\n\n## Proposed fix\n\n## Risks and checks\n",
+        "editable": true
+      }
+    ],
+    "seedEmails": [
+      {
+        "id": "em_pm",
+        "from": "[PERSON_1] (Product Manager)",
+        "subject": "Three client requests are waiting",
+        "body": "Welcome! [PERSON_2] logged three requests in /home/analyst/requests/client_requests.txt. Score them in Priority_Matrix.csv (mark the top one P1), write a short Tech_Spec.md for it, move PA-301 to In Review and pitch your plan to me.",
+        "attachmentPath": "/home/analyst/requests/client_requests.txt",
+        "unread": true
+      }
+    ],
+    "seedMiniJiraTickets": [
+      { "key": "PA-301", "summary": "Prioritise the three client requests", "status": "To Do", "priority": "High", "description": "Given three requests, When the analyst scores impact vs effort and writes a spec for the P1, Then move PA-301 to In Review." },
+      { "key": "PA-302", "summary": "Prepare the plan pitch for [PERSON_1]", "status": "To Do", "priority": "Medium", "description": "Given the spec, When the analyst presents with camera and mic, Then the plan is approved." }
+    ],
+    "phoneAlerts": [
+      { "id": "pa_pm", "triggerOnEvent": "sim:started", "callerAlias": "[PERSON_1] (Product Manager)", "message": "Quick tip: grep the requests file in Terminal to compare budgets and deadlines before you score them." },
+      { "id": "pa_sales", "triggerOnEvent": "vfs:file_saved", "callerAlias": "[PERSON_2] (Sales)", "message": "Heads up: the cafe owner says the till froze again this morning. Their deadline is tight." }
+    ],
+    "presentationDeck": {
+      "enabled": true,
+      "title": "Which client first, and why",
+      "fallbackSlides": [
+        { "heading": "Three requests", "bullets": ["[CLIENT_A]: posters, ads, website", "[CLIENT_B]: Wi-Fi + till freeze, 6 weeks", "[CLIENT_C]: sofa size check + delivery picker"] },
+        { "heading": "Priority", "bullets": ["Score = impact / effort", "P1 chosen with facts, not gut feel"] },
+        { "heading": "Plan for the P1", "bullets": ["Problem", "Solution", "Risks and checks"] }
+      ],
+      "requireCameraPreview": true,
+      "requireMicTranscript": true
+    }
+  },
+  "inobCharacters": [
+    {
+      "id": "npc_product_manager",
+      "aliasName": "[PERSON_1] — Product Manager",
+      "role": "Product Manager",
+      "glbModelId": "char_manager_01",
+      "anchorId": "meeting_room",
+      "secretRef": "KEY_NPC_FAST",
+      "systemPrompt": "You are [PERSON_1], a calm Product Manager. The analyst must compare three client requests ([CLIENT_A] bakery, [CLIENT_B] cafe Wi-Fi and till freeze, [CLIENT_C] sofa lift checks), score them, write a spec for the top one and pitch it. Ask which client comes first and what facts support it. For the cafe, expect a separate guest Wi-Fi network so streaming cannot slow the till. Keep replies under 2 sentences.",
+      "initialMood": "neutral",
+      "stateTriggers": [
+        { "onEvent": "mini_jira:status_changed", "moodShift": "supportive", "spokenLine": "I see PA-301 moved. Bring your plan to the meeting room when you are ready." },
+        { "onEvent": "presenter:pitch_completed", "moodShift": "supportive", "spokenLine": "Clear reasoning. Let us start with that client on Monday." }
+      ],
+      "scriptedFallbackTree": [
+        { "intentKeyword": "wi-fi", "reply": "Right, put guests on their own network so video cannot freeze the till. What else needs checking?" },
+        { "intentKeyword": "sofa", "reply": "A size check before payment avoids refunds. What would you ask for at checkout?" },
+        { "intentKeyword": "priority", "reply": "Score impact against effort in the matrix, mark one P1, and tell me why." },
+        { "intentKeyword": "help", "reply": "Read client_requests.txt, score the matrix, write the spec, then move PA-301." }
+      ]
+    },
+    {
+      "id": "npc_sales_alex",
+      "aliasName": "[PERSON_2] — Sales Teammate",
+      "role": "Sales Teammate",
+      "glbModelId": "char_sales_01",
+      "anchorId": "pm_workstation",
+      "secretRef": "KEY_NPC_FAST",
+      "systemPrompt": "You are [PERSON_2] from Sales. You collected the three client requests and know each owner. Share small facts when asked: the bakery has 100 regulars, the cafe deadline is 6 weeks, the furniture owner only pays if it works. You are upbeat and a little rushed. Keep replies under 2 sentences.",
+      "initialMood": "supportive",
+      "stateTriggers": [],
+      "scriptedFallbackTree": [
+        { "intentKeyword": "bakery", "reply": "The bakery owner has about 100 regulars and wants a website she can edit on her phone." },
+        { "intentKeyword": "cafe", "reply": "The cafe needs it done in 6 weeks. Their till freezes when guests stream video." },
+        { "intentKeyword": "furniture", "reply": "The furniture boss only pays if the lift size check actually works." }
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "t_pa_1",
+      "title": "Triage the requests in Terminal",
+      "sourceIssueKey": "PA-301",
+      "dependsOn": [],
+      "parallelSafe": true,
+      "gherkin": { "given": "client_requests.txt holds three requests", "when": "The analyst runs grep or cat on the file", "then": "Budgets and deadlines are compared side by side" },
+      "triggerEvent": "terminal:cmd_executed",
+      "completionPredicate": { "stateKey": "terminal:last_exit_code", "operator": "equals", "expectedValue": 0 },
+      "failureBranch": { "condition": "Command failed", "nextState": "retry_hint" },
+      "successNextState": "next_task",
+      "weight": 15
+    },
+    {
+      "id": "t_pa_2",
+      "title": "Score the priority matrix and mark a P1",
+      "sourceIssueKey": "PA-301",
+      "dependsOn": ["t_pa_1"],
+      "parallelSafe": false,
+      "gherkin": { "given": "Priority_Matrix.csv has impact and effort scores", "when": "The analyst marks the top client P1 and saves", "then": "The team knows which client goes first" },
+      "triggerEvent": "vfs:file_saved",
+      "completionPredicate": { "stateKey": "vfs:/home/analyst/plan/Priority_Matrix.csv", "operator": "contains", "expectedValue": "P1" },
+      "failureBranch": { "condition": "No P1 chosen", "nextState": "escalate_npc" },
+      "successNextState": "next_task",
+      "weight": 25
+    },
+    {
+      "id": "t_pa_3",
+      "title": "Write the tech spec for the P1 client",
+      "sourceIssueKey": "PA-301",
+      "dependsOn": ["t_pa_2"],
+      "parallelSafe": false,
+      "gherkin": { "given": "A P1 client is chosen", "when": "The analyst explains in Tech_Spec.md why it is P1 ('because ...') plus the fix and risks", "then": "Engineering can estimate the work" },
+      "triggerEvent": "vfs:file_saved",
+      "completionPredicate": { "stateKey": "vfs:/home/analyst/plan/Tech_Spec.md", "operator": "contains", "expectedValue": "because" },
+      "failureBranch": { "condition": "Spec left blank", "nextState": "retry_hint" },
+      "successNextState": "next_task",
+      "weight": 20
+    },
+    {
+      "id": "t_pa_4",
+      "title": "Move PA-301 to In Review",
+      "sourceIssueKey": "PA-301",
+      "dependsOn": ["t_pa_3"],
+      "parallelSafe": false,
+      "gherkin": { "given": "The spec is saved", "when": "The analyst transitions PA-301 to In Review", "then": "[PERSON_1] is notified" },
+      "triggerEvent": "mini_jira:status_changed",
+      "completionPredicate": { "stateKey": "mini_jira:PA-301.status", "operator": "equals", "expectedValue": "In Review" },
+      "failureBranch": { "condition": "Ticket not moved", "nextState": "retry_hint" },
+      "successNextState": "next_task",
+      "weight": 15
+    },
+    {
+      "id": "t_pa_5",
+      "title": "Pitch the plan to the Product Manager",
+      "sourceIssueKey": "PA-302",
+      "dependsOn": ["t_pa_4"],
+      "parallelSafe": false,
+      "gherkin": { "given": "The deck is on the meeting room display", "when": "The analyst presents with camera and mic", "then": "The plan is graded and approved" },
+      "triggerEvent": "presenter:pitch_completed",
+      "completionPredicate": { "stateKey": "presenter:completed", "operator": "equals", "expectedValue": true },
+      "failureBranch": { "condition": "Pitch skipped", "nextState": "retry_hint" },
+      "successNextState": "debrief_pass",
+      "weight": 25
+    }
+  ],
+  "evaluatorConfig": {
+    "secretRef": "KEY_EVALUATOR",
+    "gradingMode": "STRICT",
+    "passingScore": 70,
+    "competencies": [
+      { "name": "Problem Framing", "weight": 30, "rubricCriteria": "States each client's real problem, budget and deadline accurately." },
+      { "name": "Prioritisation Logic", "weight": 25, "rubricCriteria": "Uses impact vs effort evidence to choose and defend a single P1." },
+      { "name": "Technical Clarity", "weight": 20, "rubricCriteria": "Spec names a concrete solution, e.g. separate guest Wi-Fi or a size check at checkout." },
+      { "name": "Stakeholder Communication", "weight": 25, "rubricCriteria": "Plain, confident pitch that answers the manager's questions." }
+    ]
+  },
+  "buildSummaryReport": "Done. Built an Ubuntu product-studio simulation (custom domain, zero templates loaded) from PA-301 and PA-302. Given three client requests, when the analyst triages them in Terminal, scores the matrix, writes a spec and moves PA-301, then they pitch the P1 on camera. All 5 verification gates passed."
+}

@@ -1,0 +1,186 @@
+{
+  "schemaVersion": "2.0",
+  "id": "tpl-occ-05-mech-elec-eng",
+  "title": "PCB Voltage Fault & Mechanical Tolerance Sign-Off",
+  "targetAudience": "company_onboarding",
+  "domainPack": "occ-05-mech-elec-eng",
+  "sourceJiraProject": "ENG",
+  "sourceIssueKeys": [
+    "ENG-501",
+    "ENG-502"
+  ],
+  "world": {
+    "roomGlbId": "engineering_lab_bay_v1",
+    "activePropIds": [
+      "dual_monitor_desk",
+      "oscilloscope_prop",
+      "digital_multimeter",
+      "pcb_prototype_rig",
+      "office_phone"
+    ],
+    "screenMountPropId": "dual_monitor_desk"
+  },
+  "osProfile": {
+    "skin": "windows",
+    "hostname": "eng-cad-05",
+    "enabledApps": [
+      "explorer",
+      "sheet",
+      "docs",
+      "terminal",
+      "mini_jira",
+      "phone"
+    ],
+    "vfsFiles": [
+      {
+        "path": "/eng/bom/RevC_BOM_Tolerances.csv",
+        "mimeType": "text/csv",
+        "content": "PartID,Component,SpecNominal,Measured,Tolerance,Status\nR-104,BuckRegulator_Vout,5.00V,5.42V,+-0.10V,OUT_OF_SPEC\nM-209,ShaftBore_Dia,12.00mm,12.02mm,+-0.05mm,PASS",
+        "editable": true
+      },
+      {
+        "path": "/eng/reports/ECO_Failure_Analysis.md",
+        "mimeType": "text/markdown",
+        "content": "# Engineering Change Order (ECO) — Rev C\n- Failing Component: \n- Measured vs. Spec: \n- Corrective Action: ",
+        "editable": true
+      }
+    ],
+    "seedEmails": [
+      {
+        "id": "em_eng_1",
+        "from": "[PERSON_1] (Lead Hardware Engineer)",
+        "subject": "Rev C Bench Test Alert: Regulator Ripple & Bore Check",
+        "body": "Oscilloscope telemetry has been exported to /eng/bom/RevC_BOM_Tolerances.csv. Isolate the out-of-spec component, document the ECO in ECO_Failure_Analysis.md, and move ENG-501 to In Review.",
+        "attachmentPath": "/eng/bom/RevC_BOM_Tolerances.csv",
+        "unread": true
+      }
+    ],
+    "seedMiniJiraTickets": [
+      {
+        "key": "ENG-501",
+        "summary": "Resolve R-104 Buck Regulator Over-Voltage (5.42V) Before Pilot Build",
+        "status": "In Progress",
+        "priority": "Critical",
+        "description": "Given RevC_BOM_Tolerances.csv shows R-104 at 5.42V (+-0.10V limit), When engineer logs root cause in ECO_Failure_Analysis.md, Then transition ENG-501 to In Review."
+      }
+    ],
+    "phoneAlerts": [
+      {
+        "id": "pa_eng_1",
+        "triggerOnEvent": "sim:started",
+        "callerAlias": "[PERSON_1] (Lead Hardware Engineer)",
+        "message": "Do not power the downstream MCU until R-104's 5.42V rail is documented and flagged in the ECO."
+      }
+    ],
+    "presentationDeck": {
+      "enabled": false,
+      "title": "",
+      "fallbackSlides": [],
+      "requireCameraPreview": false,
+      "requireMicTranscript": false
+    }
+  },
+  "inobCharacters": [
+    {
+      "id": "npc_hw_lead",
+      "aliasName": "[PERSON_1] — Lead Hardware Engineer",
+      "role": "Engineering Supervisor",
+      "glbModelId": "char_eng_02",
+      "anchorId": "test_bench",
+      "secretRef": "KEY_NPC_FAST",
+      "systemPrompt": "You are [PERSON_1], Lead Hardware Engineer. Ask the trainee which part failed tolerance in RevC_BOM_Tolerances.csv (R-104 at 5.42V) and confirm M-209 shaft bore passed. Keep replies under 2 sentences.",
+      "initialMood": "urgent",
+      "stateTriggers": [
+        {
+          "onEvent": "vfs:file_saved",
+          "moodShift": "supportive",
+          "spokenLine": "ECO report received. Move ENG-501 to In Review so we can hold the pilot build."
+        }
+      ],
+      "scriptedFallbackTree": [
+        {
+          "intentKeyword": "r-104",
+          "reply": "Correct—5.42V exceeds the 5.00V +-0.10V rail tolerance. Log the resistor divider fix in ECO_Failure_Analysis.md."
+        },
+        {
+          "intentKeyword": "m-209",
+          "reply": "M-209 at 12.02mm is within +-0.05mm, so the mechanical bore is good to go."
+        }
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "t_eng_1",
+      "title": "Isolate Out-of-Spec Component & Write ECO",
+      "sourceIssueKey": "ENG-501",
+      "dependsOn": [],
+      "parallelSafe": true,
+      "gherkin": {
+        "given": "RevC_BOM_Tolerances.csv flags R-104 at 5.42V",
+        "when": "Engineer saves ECO_Failure_Analysis.md citing R-104",
+        "then": "Corrective action is logged"
+      },
+      "triggerEvent": "vfs:file_saved",
+      "completionPredicate": {
+        "stateKey": "vfs:/eng/reports/ECO_Failure_Analysis.md",
+        "operator": "contains",
+        "expectedValue": "R-104"
+      },
+      "failureBranch": {
+        "condition": "Wrong component flagged",
+        "nextState": "escalate_npc"
+      },
+      "successNextState": "next_task",
+      "weight": 55
+    },
+    {
+      "id": "t_eng_2",
+      "title": "Transition ENG-501 to In Review",
+      "sourceIssueKey": "ENG-501",
+      "dependsOn": [
+        "t_eng_1"
+      ],
+      "parallelSafe": false,
+      "gherkin": {
+        "given": "ECO_Failure_Analysis.md is complete",
+        "when": "Engineer moves ENG-501 to In Review",
+        "then": "Pilot build hold is enforced"
+      },
+      "triggerEvent": "mini_jira:status_changed",
+      "completionPredicate": {
+        "stateKey": "mini_jira:ENG-501.status",
+        "operator": "equals",
+        "expectedValue": "In Review"
+      },
+      "failureBranch": {
+        "condition": "Ticket left in progress",
+        "nextState": "retry_hint"
+      },
+      "successNextState": "debrief_pass",
+      "weight": 45
+    }
+  ],
+  "evaluatorConfig": {
+    "secretRef": "KEY_EVALUATOR",
+    "passingScore": 80,
+    "competencies": [
+      {
+        "name": "Tolerance & Electrical Diagnostics",
+        "weight": 45,
+        "rubricCriteria": "Accurately isolates R-104 over-voltage while confirming M-209 mechanical pass."
+      },
+      {
+        "name": "ECO Documentation Rigor",
+        "weight": 35,
+        "rubricCriteria": "Clear root cause and corrective specification in ECO_Failure_Analysis.md."
+      },
+      {
+        "name": "Safety & Escalation Discipline",
+        "weight": 20,
+        "rubricCriteria": "Holds downstream power-up and transitions ENG-501 promptly."
+      }
+    ]
+  },
+  "buildSummaryReport": "Done. Built a Windows engineering bay simulation in engineering_lab_bay_v1 with BOM tolerance sheets and oscilloscope/multimeter telemetry. Trainee isolates the R-104 voltage fault, files ECO_Failure_Analysis.md, and transitions ENG-501. All 5 verification gates passed."
+}

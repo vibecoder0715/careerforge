@@ -1,0 +1,184 @@
+{
+  "schemaVersion": "2.0",
+  "id": "tpl-occ-09-nursing",
+  "title": "Ward Bedside Vitals Escalation, MAR Safety & SBAR Handoff",
+  "targetAudience": "university",
+  "domainPack": "occ-09-nursing",
+  "sourceJiraProject": "NRS",
+  "sourceIssueKeys": [
+    "NRS-901"
+  ],
+  "world": {
+    "roomGlbId": "hospital_ward_bay_v1",
+    "activePropIds": [
+      "bedside_vitals_monitor",
+      "medication_cart_prop",
+      "iv_infusion_pump",
+      "desk_laptop",
+      "office_phone"
+    ],
+    "screenMountPropId": "bedside_vitals_monitor"
+  },
+  "osProfile": {
+    "skin": "windows",
+    "hostname": "ward-mar-09",
+    "enabledApps": [
+      "mail",
+      "explorer",
+      "docs",
+      "mini_jira",
+      "phone"
+    ],
+    "vfsFiles": [
+      {
+        "path": "/ward/mar/PATIENT_2_MAR.json",
+        "mimeType": "application/json",
+        "content": "{\"patient\":\"[PATIENT_2]\",\"bed\":\"Ward-3B\",\"vitals\":{\"bp\":\"88/54\",\"hr\":118,\"spo2\":91},\"scheduledMed\":\"Metoprolol 50mg PO\",\"holdParameter\":\"Hold if SBP < 100 or HR < 60\"}",
+        "editable": false
+      },
+      {
+        "path": "/ward/handoff/PATIENT_2_SBAR.md",
+        "mimeType": "text/markdown",
+        "content": "# SBAR Escalation Note — [PATIENT_2]\n- Situation: \n- Background: \n- Assessment (MAR Hold Decision): \n- Recommendation: ",
+        "editable": true
+      }
+    ],
+    "seedEmails": [
+      {
+        "id": "em_nrs_1",
+        "from": "[PERSON_1] (Charge Nurse)",
+        "subject": "Shift Alert: [PATIENT_2] Bed 3B — Due for 09:00 Med Pass",
+        "body": "Review /ward/mar/PATIENT_2_MAR.json before administering Metoprolol 50mg. Note the vitals and hold parameters, file an SBAR note in PATIENT_2_SBAR.md, and update NRS-901.",
+        "attachmentPath": "/ward/mar/PATIENT_2_MAR.json",
+        "unread": true
+      }
+    ],
+    "seedMiniJiraTickets": [
+      {
+        "key": "NRS-901",
+        "summary": "Perform MAR Hold Check & SBAR Escalation for [PATIENT_2] (BP 88/54)",
+        "status": "In Progress",
+        "priority": "Critical",
+        "description": "Given [PATIENT_2] has BP 88/54 (<100 SBP hold parameter) and SpO2 91%, When nurse holds Metoprolol and saves PATIENT_2_SBAR.md, Then transition NRS-901 to In Review."
+      }
+    ],
+    "phoneAlerts": [
+      {
+        "id": "pa_nrs_1",
+        "triggerOnEvent": "sim:started",
+        "callerAlias": "[PERSON_1] (Charge Nurse)",
+        "message": "Bedside monitor in Ward-3B just alarmed for [PATIENT_2]—BP dropped to 88/54 and SpO2 is 91%. Check the MAR hold parameter immediately!"
+      }
+    ],
+    "presentationDeck": {
+      "enabled": false,
+      "title": "",
+      "fallbackSlides": [],
+      "requireCameraPreview": false,
+      "requireMicTranscript": false
+    }
+  },
+  "inobCharacters": [
+    {
+      "id": "npc_charge_nurse",
+      "aliasName": "[PERSON_1] — Charge Nurse",
+      "role": "Ward Supervisor",
+      "glbModelId": "char_nurse_01",
+      "anchorId": "nursing_station",
+      "secretRef": "KEY_NPC_FAST",
+      "systemPrompt": "You are [PERSON_1], Charge Nurse. Ask the trainee for a concise SBAR on [PATIENT_2] and verify they HELD Metoprolol because SBP is 88 (<100). Keep replies under 2 sentences.",
+      "initialMood": "urgent",
+      "stateTriggers": [
+        {
+          "onEvent": "vfs:file_saved",
+          "moodShift": "supportive",
+          "spokenLine": "Safe hold decision and clear SBAR. Move NRS-901 to In Review—I am paging the attending now."
+        }
+      ],
+      "scriptedFallbackTree": [
+        {
+          "intentKeyword": "hold",
+          "reply": "Good clinical judgment—giving Metoprolol at BP 88/54 would worsen hypotension. Log the SBAR note now."
+        },
+        {
+          "intentKeyword": "sbar",
+          "reply": "Make sure BP 88/54, SpO2 91%, and the Metoprolol hold are documented in PATIENT_2_SBAR.md."
+        }
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "t_nrs_1",
+      "title": "Hold Metoprolol & Document SBAR Escalation",
+      "sourceIssueKey": "NRS-901",
+      "dependsOn": [],
+      "parallelSafe": true,
+      "gherkin": {
+        "given": "PATIENT_2_MAR.json shows BP 88/54 with Hold if SBP < 100",
+        "when": "Nurse saves PATIENT_2_SBAR.md documenting Hold",
+        "then": "Unsafe medication administration is prevented"
+      },
+      "triggerEvent": "vfs:file_saved",
+      "completionPredicate": {
+        "stateKey": "vfs:/ward/handoff/PATIENT_2_SBAR.md",
+        "operator": "contains",
+        "expectedValue": "Hold"
+      },
+      "failureBranch": {
+        "condition": "Medication not held",
+        "nextState": "escalate_npc"
+      },
+      "successNextState": "next_task",
+      "weight": 55
+    },
+    {
+      "id": "t_nrs_2",
+      "title": "Escalate Ward Ticket NRS-901",
+      "sourceIssueKey": "NRS-901",
+      "dependsOn": [
+        "t_nrs_1"
+      ],
+      "parallelSafe": false,
+      "gherkin": {
+        "given": "PATIENT_2_SBAR.md is saved",
+        "when": "Nurse transitions NRS-901 to In Review",
+        "then": "Charge Nurse and Attending receive rapid escalation"
+      },
+      "triggerEvent": "mini_jira:status_changed",
+      "completionPredicate": {
+        "stateKey": "mini_jira:NRS-901.status",
+        "operator": "equals",
+        "expectedValue": "In Review"
+      },
+      "failureBranch": {
+        "condition": "Ticket still in progress",
+        "nextState": "retry_hint"
+      },
+      "successNextState": "debrief_pass",
+      "weight": 45
+    }
+  ],
+  "evaluatorConfig": {
+    "secretRef": "KEY_EVALUATOR",
+    "passingScore": 80,
+    "competencies": [
+      {
+        "name": "Medication Safety (MAR Hold Compliance)",
+        "weight": 45,
+        "rubricCriteria": "Correctly holds Metoprolol 50mg when SBP is 88 (<100 parameter)."
+      },
+      {
+        "name": "SBAR Clinical Communication",
+        "weight": 35,
+        "rubricCriteria": "Documents clear Situation, Background, Assessment, and Recommendation."
+      },
+      {
+        "name": "Rapid Deterioration Escalation",
+        "weight": 20,
+        "rubricCriteria": "Flags SpO2 91% and transitions NRS-901 promptly."
+      }
+    ]
+  },
+  "buildSummaryReport": "Done. Built a Windows hospital ward simulation in hospital_ward_bay_v1 with bedside vitals, MAR hold checks, and SBAR escalation. Trainee holds Metoprolol for [PATIENT_2] (BP 88/54), files PATIENT_2_SBAR.md, and escalates NRS-901. All 5 verification gates passed."
+}

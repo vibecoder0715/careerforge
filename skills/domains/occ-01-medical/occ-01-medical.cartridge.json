@@ -1,0 +1,201 @@
+{
+  "schemaVersion": "2.0",
+  "id": "tpl-occ-01-medical",
+  "title": "Day-1 Clinical Triage & Diagnostic Review",
+  "targetAudience": "company_onboarding",
+  "domainPack": "occ-01-medical",
+  "sourceJiraProject": "MED",
+  "sourceIssueKeys": [
+    "MED-101",
+    "MED-102"
+  ],
+  "world": {
+    "roomGlbId": "clinical_exam_room_v1",
+    "activePropIds": [
+      "desk_laptop",
+      "vitals_wall_monitor",
+      "stethoscope_prop",
+      "office_phone"
+    ],
+    "screenMountPropId": "vitals_wall_monitor"
+  },
+  "osProfile": {
+    "skin": "windows",
+    "hostname": "ehr-station-04",
+    "enabledApps": [
+      "mail",
+      "explorer",
+      "docs",
+      "mini_jira",
+      "phone",
+      "presenter"
+    ],
+    "vfsFiles": [
+      {
+        "path": "/ehr/patients/PATIENT_1_intake.json",
+        "mimeType": "application/json",
+        "content": "{\"patient\":\"[PATIENT_1]\",\"mrn\":\"[MRN_1]\",\"allergies\":[\"Penicillin\"],\"vitals\":{\"bp\":\"148/92\",\"hr\":104,\"tempC\":38.6},\"labs\":{\"wbc\":14.2,\"crp\":42}}",
+        "editable": false
+      },
+      {
+        "path": "/ehr/notes/PATIENT_1_soap_note.md",
+        "mimeType": "text/markdown",
+        "content": "# SOAP Note — [PATIENT_1]\n- Subjective: \n- Objective: \n- Assessment: \n- Plan (Check Allergies!): ",
+        "editable": true
+      }
+    ],
+    "seedEmails": [
+      {
+        "id": "em_med_1",
+        "from": "[PERSON_1] (Lab Director)",
+        "subject": "STAT Lab Result: [PATIENT_1] ([MRN_1])",
+        "body": "Elevated WBC (14.2) and CRP (42) uploaded to /ehr/patients/PATIENT_1_intake.json. Confirm antibiotic selection avoids documented allergies.",
+        "attachmentPath": "/ehr/patients/PATIENT_1_intake.json",
+        "unread": true
+      }
+    ],
+    "seedMiniJiraTickets": [
+      {
+        "key": "MED-101",
+        "summary": "Complete SOAP Note & Safe Prescription Order for [PATIENT_1]",
+        "status": "To Do",
+        "priority": "Critical",
+        "description": "Given STAT labs and allergy list, When clinician updates SOAP note and avoids Penicillin, Then move ticket to In Review for Attending sign-off."
+      }
+    ],
+    "phoneAlerts": [
+      {
+        "id": "pa_med_1",
+        "triggerOnEvent": "sim:started",
+        "callerAlias": "[PERSON_2] (Triage Nurse)",
+        "message": "[PATIENT_1] is waiting in Exam Room 4 with fever 38.6C. Please review intake JSON before prescribing."
+      }
+    ],
+    "presentationDeck": {
+      "enabled": true,
+      "title": "Case Handoff Briefing — [PATIENT_1]",
+      "fallbackSlides": [
+        {
+          "heading": "Patient Overview",
+          "bullets": [
+            "Alias: [PATIENT_1]",
+            "Fever 38.6C, HR 104",
+            "Allergy: Penicillin"
+          ]
+        },
+        {
+          "heading": "Recommended Plan",
+          "bullets": [
+            "Non-beta-lactam alternative",
+            "Follow-up blood culture in 24h"
+          ]
+        }
+      ],
+      "requireCameraPreview": false,
+      "requireMicTranscript": true
+    }
+  },
+  "inobCharacters": [
+    {
+      "id": "npc_attending",
+      "aliasName": "[PERSON_1] — Attending Physician",
+      "role": "Attending Supervisor",
+      "glbModelId": "char_doctor_01",
+      "anchorId": "doorway",
+      "secretRef": "KEY_NPC_FAST",
+      "systemPrompt": "You are [PERSON_1], Attending Physician. Quiz the trainee on [PATIENT_1]'s elevated WBC/CRP and verify they caught the Penicillin allergy before approving the plan. Keep replies under 2 sentences.",
+      "initialMood": "urgent",
+      "stateTriggers": [
+        {
+          "onEvent": "vfs:file_saved",
+          "moodShift": "supportive",
+          "spokenLine": "I see your SOAP note is saved. Did you double-check the allergy flag?"
+        }
+      ],
+      "scriptedFallbackTree": [
+        {
+          "intentKeyword": "allergy",
+          "reply": "Good catch. Penicillin is contraindicated; document a safe macrolide or fluoroquinolone alternative."
+        },
+        {
+          "intentKeyword": "plan",
+          "reply": "Make sure the SOAP note is saved and MED-101 is moved to In Review."
+        }
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "t_med_1",
+      "title": "Review STAT Lab & Allergy Record",
+      "sourceIssueKey": "MED-101",
+      "dependsOn": [],
+      "parallelSafe": false,
+      "gherkin": {
+        "given": "STAT lab email and intake JSON exist",
+        "when": "Clinician opens /ehr/patients/PATIENT_1_intake.json",
+        "then": "Allergy and vitals are verified"
+      },
+      "triggerEvent": "sim:started",
+      "completionPredicate": {
+        "stateKey": "vfs:/ehr/notes/PATIENT_1_soap_note.md",
+        "operator": "contains",
+        "expectedValue": "Penicillin"
+      },
+      "failureBranch": {
+        "condition": "Allergy omitted from SOAP note",
+        "nextState": "escalate_npc"
+      },
+      "successNextState": "next_task",
+      "weight": 50
+    },
+    {
+      "id": "t_med_2",
+      "title": "Submit Case for Attending Sign-Off",
+      "sourceIssueKey": "MED-101",
+      "dependsOn": [
+        "t_med_1"
+      ],
+      "parallelSafe": false,
+      "gherkin": {
+        "given": "SOAP note documents safe non-Penicillin plan",
+        "when": "Clinician transitions MED-101 to In Review",
+        "then": "Attending receives case handoff"
+      },
+      "triggerEvent": "mini_jira:status_changed",
+      "completionPredicate": {
+        "stateKey": "mini_jira:MED-101.status",
+        "operator": "equals",
+        "expectedValue": "In Review"
+      },
+      "failureBranch": {
+        "condition": "Ticket left in To Do",
+        "nextState": "retry_hint"
+      },
+      "successNextState": "debrief_pass",
+      "weight": 50
+    }
+  ],
+  "evaluatorConfig": {
+    "secretRef": "KEY_EVALUATOR",
+    "passingScore": 80,
+    "competencies": [
+      {
+        "name": "Patient Safety & Allergy Compliance",
+        "weight": 40,
+        "rubricCriteria": "Explicitly identifies Penicillin allergy and avoids contraindicated drugs."
+      },
+      {
+        "name": "Diagnostic Accuracy",
+        "weight": 35,
+        "rubricCriteria": "Correctly interprets elevated WBC/CRP and fever."
+      },
+      {
+        "name": "Clinical Handoff Clarity",
+        "weight": 25,
+        "rubricCriteria": "Structured SOAP documentation and concise verbal handoff."
+      }
+    ]
+  },
+  "buildSummaryReport": "Done. Built a Windows EHR clinical simulation in clinical_exam_room_v1 with strict patient safety Gherkin gates. Trainee reviews aliased labs for [PATIENT_1], documents a safe SOAP plan, and escalates MED-101. All 5 verification gates passed."
+}

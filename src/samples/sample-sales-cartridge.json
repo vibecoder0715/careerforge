@@ -1,0 +1,198 @@
+{
+  "schemaVersion": "2.0",
+  "id": "sample-sales-intern-macos",
+  "title": "Sales Intern Day-1: Leads, CRM Hygiene & Renewal Pitch",
+  "targetAudience": "company_intern",
+  "domainPack": "occ-02-biz-sales-hr",
+  "sourceJiraProject": "ACME",
+  "sourceIssueKeys": ["ACME-101", "ACME-102", "ACME-103", "ACME-105"],
+  "world": {
+    "roomGlbId": "sales_floor_v1",
+    "activePropIds": ["desk_laptop", "office_phone", "boardroom_projector", "brochure_stand", "deal_bell", "contract_folder"],
+    "screenMountPropId": "boardroom_projector"
+  },
+  "osProfile": {
+    "skin": "macos",
+    "hostname": "macbook-sales-07",
+    "enabledApps": ["mail", "explorer", "docs", "sheet", "mini_jira", "terminal", "phone", "presenter"],
+    "vfsFiles": [
+      {
+        "path": "/Users/intern/crm/Leads.csv",
+        "mimeType": "text/csv",
+        "content": "Account,Contact,Need,Budget,Potential\n[CLIENT_A],[PERSON_2],Posters + ads + simple cake website,[AMOUNT_1],\n[CLIENT_B],[PERSON_4],Guest Wi-Fi + counter app,[AMOUNT_2],\n[CLIENT_C],[PERSON_5],Delivery size check,[AMOUNT_3],",
+        "editable": true
+      },
+      {
+        "path": "/Users/intern/notes/Pitch_Notes.md",
+        "mimeType": "text/markdown",
+        "content": "# Pitch Notes for [CLIENT_A]\n- Customer pain: \n- What we will build: \n- Price and timeline (stay inside the 15% discount cap): ",
+        "editable": true
+      },
+      {
+        "path": "/Users/intern/handbook/Discount_Policy.md",
+        "mimeType": "text/markdown",
+        "content": "# Q4 Discount Policy\n1. Renewal and new-deal discounts are capped at 15% without CFO approval.\n2. Anything above 15% goes to [PERSON_3] (Finance Controller).\n3. Log every qualified lead in Leads.csv with Potential = High, Medium or Low.",
+        "editable": false
+      }
+    ],
+    "seedEmails": [
+      {
+        "id": "em_bakery",
+        "from": "[EMAIL_2] ([PERSON_2], [CLIENT_A] owner)",
+        "subject": "Can you help my bakery get more customers?",
+        "body": "Hi! I have about 100 regulars and a budget of [AMOUNT_1] for posters, ads and a cake website I can update from my phone. Could you send me a short plan before I visit your office?",
+        "unread": true
+      },
+      {
+        "id": "em_director",
+        "from": "[PERSON_1] (Sales Director)",
+        "subject": "Your first day: qualify, log, then pitch",
+        "body": "Welcome aboard. Qualify the bakery lead in /Users/intern/crm/Leads.csv, reply to [PERSON_2], jot your pitch in Pitch_Notes.md, then present to me in the meeting room. Discount cap is 15%.",
+        "attachmentPath": "/Users/intern/handbook/Discount_Policy.md",
+        "unread": true
+      }
+    ],
+    "seedMiniJiraTickets": [
+      { "key": "ACME-102", "summary": "Log qualified leads with Potential rating", "status": "To Do", "priority": "High", "description": "Given three inbound leads, When the intern rates [CLIENT_A] High in Leads.csv, Then the pipeline review can prioritise it." },
+      { "key": "ACME-103", "summary": "Reply to [CLIENT_A] owner within the 15% cap", "status": "To Do", "priority": "High", "description": "Given [PERSON_2] asked for a plan, When the intern replies from Mail, Then the customer gets clear next steps." },
+      { "key": "ACME-105", "summary": "Pitch the [CLIENT_A] plan to the Sales Director", "status": "To Do", "priority": "Medium", "description": "Given Pitch_Notes.md is ready, When the intern presents with camera and mic, Then the transcript is graded." }
+    ],
+    "phoneAlerts": [
+      { "id": "pa_director", "triggerOnEvent": "sim:started", "callerAlias": "[PERSON_1] (Sales Director)", "message": "Morning! The bakery lead is warm. Rate it in Leads.csv first, and remember: never promise more than 15% off." },
+      { "id": "pa_teammate", "triggerOnEvent": "mail:replied", "callerAlias": "[PERSON_6] (Sales teammate)", "message": "Nice reply. Put the website idea and the price in your pitch notes before the meeting." }
+    ],
+    "presentationDeck": {
+      "enabled": true,
+      "title": "[CLIENT_A] Growth Plan",
+      "fallbackSlides": [
+        { "heading": "What [CLIENT_A] needs", "bullets": ["About 100 regulars, wants more walk-ins", "Posters, local ads and a phone-editable cake website", "Budget [AMOUNT_1]"] },
+        { "heading": "Our plan", "bullets": ["Week 1: posters + social ads", "Week 2: simple website with order form", "Loyalty offer inside the 15% cap"] },
+        { "heading": "Next steps", "bullets": ["Owner visit on Friday", "Contract via CRM", "Review results after 30 days"] }
+      ],
+      "requireCameraPreview": true,
+      "requireMicTranscript": true
+    }
+  },
+  "inobCharacters": [
+    {
+      "id": "npc_sales_director",
+      "aliasName": "[PERSON_1] — Sales Director",
+      "role": "Sales Director",
+      "glbModelId": "char_boss_01",
+      "anchorId": "presentation_screen",
+      "secretRef": "KEY_NPC_FAST",
+      "systemPrompt": "You are [PERSON_1], a friendly but busy Sales Director. The intern must qualify the [CLIENT_A] bakery lead, reply to the owner, and pitch a plan inside the 15% discount cap. Ask one clear question at a time about the customer's need, budget [AMOUNT_1] or timeline. Push back if they promise more than 15% off. Keep replies under 2 sentences.",
+      "initialMood": "neutral",
+      "stateTriggers": [
+        { "onEvent": "vfs:file_saved", "moodShift": "supportive", "spokenLine": "Good, I see the lead sheet moving. Make sure the bakery is marked High if they have budget." },
+        { "onEvent": "presenter:pitch_completed", "moodShift": "supportive", "spokenLine": "Clear and simple pitch. Send the plan to the owner and book Friday's visit." }
+      ],
+      "scriptedFallbackTree": [
+        { "intentKeyword": "discount", "reply": "Fifteen percent is our ceiling. Offer extra onboarding help instead of a bigger discount." },
+        { "intentKeyword": "website", "reply": "A simple website she can edit from her phone is exactly right. Put it in your pitch notes." },
+        { "intentKeyword": "budget", "reply": "Her budget is [AMOUNT_1]. Plan posters and ads first, then the website." },
+        { "intentKeyword": "help", "reply": "Start with Leads.csv, then reply to the owner, then pitch to me in the meeting room." }
+      ]
+    },
+    {
+      "id": "npc_bakery_owner",
+      "aliasName": "[PERSON_2] — [CLIENT_A] Owner",
+      "role": "Walk-in customer",
+      "glbModelId": "char_customer_01",
+      "anchorId": "reception",
+      "secretRef": "KEY_NPC_FAST",
+      "systemPrompt": "You are [PERSON_2], owner of the [CLIENT_A] bakery. You have about 100 regulars and [AMOUNT_1] to spend on posters, ads and a cake website you can update on your phone. You are warm but cautious about money. Ask what you get for the budget. Keep replies under 2 sentences.",
+      "initialMood": "skeptical",
+      "stateTriggers": [
+        { "onEvent": "mail:replied", "moodShift": "supportive", "spokenLine": "Thanks for the quick reply, the plan sounds doable for my budget." }
+      ],
+      "scriptedFallbackTree": [
+        { "intentKeyword": "website", "reply": "I just need something simple that I can update from my phone when I bake new cakes." },
+        { "intentKeyword": "price", "reply": "My limit is [AMOUNT_1]. Can posters and ads fit inside that?" },
+        { "intentKeyword": "hello", "reply": "Hi! I run the bakery down the road. Can you help me get more customers?" }
+      ]
+    },
+    {
+      "id": "npc_sales_teammate",
+      "aliasName": "[PERSON_6] — Sales Teammate",
+      "role": "Sales Teammate",
+      "glbModelId": "char_sales_01",
+      "anchorId": "sales_desk",
+      "secretRef": "KEY_NPC_FAST",
+      "systemPrompt": "You are [PERSON_6], a cheerful senior sales teammate sitting next to the intern. Give practical tips: rate leads High, Medium or Low, reply to customers quickly, and keep pitches plain with no buzzwords. Keep replies under 2 sentences.",
+      "initialMood": "supportive",
+      "stateTriggers": [],
+      "scriptedFallbackTree": [
+        { "intentKeyword": "csv", "reply": "Open Leads.csv in Numbers, type High in the Potential column for the bakery, then save." },
+        { "intentKeyword": "pitch", "reply": "Three slides is plenty: their problem, our plan, next steps. Speak like you would to a friend." },
+        { "intentKeyword": "email", "reply": "Reply from Mail and suggest a Friday visit. Short and friendly wins." }
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "t_sales_1",
+      "title": "Qualify the bakery lead in Leads.csv",
+      "sourceIssueKey": "ACME-102",
+      "dependsOn": [],
+      "parallelSafe": true,
+      "gherkin": { "given": "Leads.csv lists [CLIENT_A] with an empty Potential", "when": "The intern rates the lead High and saves the sheet", "then": "The pipeline shows a qualified lead" },
+      "triggerEvent": "vfs:file_saved",
+      "completionPredicate": { "stateKey": "vfs:/Users/intern/crm/Leads.csv", "operator": "contains", "expectedValue": "High" },
+      "failureBranch": { "condition": "Lead left unrated", "nextState": "retry_hint" },
+      "successNextState": "next_task",
+      "weight": 25
+    },
+    {
+      "id": "t_sales_2",
+      "title": "Reply to the bakery owner from Mail",
+      "sourceIssueKey": "ACME-103",
+      "dependsOn": ["t_sales_1"],
+      "parallelSafe": false,
+      "gherkin": { "given": "[PERSON_2] emailed asking for a plan", "when": "The intern replies with clear next steps", "then": "The customer is ready to visit" },
+      "triggerEvent": "mail:replied",
+      "completionPredicate": { "stateKey": "mail:replied:em_bakery", "operator": "equals", "expectedValue": true },
+      "failureBranch": { "condition": "Customer email ignored", "nextState": "escalate_npc" },
+      "successNextState": "next_task",
+      "weight": 20
+    },
+    {
+      "id": "t_sales_3",
+      "title": "Draft pitch notes with the website idea",
+      "sourceIssueKey": "ACME-105",
+      "dependsOn": [],
+      "parallelSafe": true,
+      "gherkin": { "given": "Pitch_Notes.md has empty sections", "when": "The intern writes the plan including a simple website", "then": "The pitch has a concrete offer" },
+      "triggerEvent": "vfs:file_saved",
+      "completionPredicate": { "stateKey": "vfs:/Users/intern/notes/Pitch_Notes.md", "operator": "contains", "expectedValue": "website" },
+      "failureBranch": { "condition": "Notes still empty", "nextState": "retry_hint" },
+      "successNextState": "next_task",
+      "weight": 20
+    },
+    {
+      "id": "t_sales_4",
+      "title": "Pitch the plan live (camera + mic)",
+      "sourceIssueKey": "ACME-105",
+      "dependsOn": ["t_sales_2", "t_sales_3"],
+      "parallelSafe": false,
+      "gherkin": { "given": "The deck is on the meeting room display", "when": "The intern presents with camera and mic and finishes the pitch", "then": "The transcript goes to the AI evaluator" },
+      "triggerEvent": "presenter:pitch_completed",
+      "completionPredicate": { "stateKey": "presenter:completed", "operator": "equals", "expectedValue": true },
+      "failureBranch": { "condition": "Pitch skipped", "nextState": "retry_hint" },
+      "successNextState": "debrief_pass",
+      "weight": 35
+    }
+  ],
+  "evaluatorConfig": {
+    "secretRef": "KEY_EVALUATOR",
+    "gradingMode": "STRICT",
+    "passingScore": 70,
+    "competencies": [
+      { "name": "Prospecting & CRM Hygiene", "weight": 25, "rubricCriteria": "Rates leads with evidence (need, budget) and keeps Leads.csv accurate." },
+      { "name": "Customer Communication", "weight": 25, "rubricCriteria": "Replies quickly, warmly and with concrete next steps; no buzzwords." },
+      { "name": "Needs Discovery & Policy", "weight": 20, "rubricCriteria": "Captures the bakery's real need and stays inside the 15% discount cap." },
+      { "name": "Pitch Delivery", "weight": 30, "rubricCriteria": "Clear 3-part pitch on camera: problem, plan, next steps." }
+    ]
+  },
+  "buildSummaryReport": "Done. Compiled a macOS sales-floor simulation from ACME-101..105 with CRM sheets, Mail, Mini-Jira and a live camera+mic pitch. Given a warm bakery lead, when the intern rates it, replies to [PERSON_2] and drafts the website plan, then they pitch inside the 15% cap. All 5 verification gates passed."
+}

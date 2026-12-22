@@ -1,0 +1,200 @@
+{
+  "schemaVersion": "2.0",
+  "id": "tpl-occ-11-fde",
+  "title": "On-Site FDE Deployment: Discovery, API Schema Fix & Live Demo",
+  "targetAudience": "company_intern",
+  "domainPack": "occ-11-fde",
+  "sourceJiraProject": "FDE",
+  "sourceIssueKeys": [
+    "FDE-1101"
+  ],
+  "world": {
+    "roomGlbId": "customer_war_room_v1",
+    "activePropIds": [
+      "desk_laptop",
+      "boardroom_projector",
+      "whiteboard",
+      "office_phone"
+    ],
+    "screenMountPropId": "boardroom_projector"
+  },
+  "osProfile": {
+    "skin": "ubuntu",
+    "hostname": "fde-field-11",
+    "enabledApps": [
+      "terminal",
+      "explorer",
+      "docs",
+      "mini_jira",
+      "mail",
+      "phone",
+      "presenter"
+    ],
+    "vfsFiles": [
+      {
+        "path": "/fde/client_a/webhook_error.log",
+        "mimeType": "text/plain",
+        "content": "HTTP 422 Unprocessable Entity: field 'order_total_cents' expected integer, received string '$420.00' from [CLIENT_A] ERP",
+        "editable": false
+      },
+      {
+        "path": "/fde/client_a/transform_mapper.json",
+        "mimeType": "application/json",
+        "content": "{\n  \"sourceField\": \"order_total_cents\",\n  \"transform\": \"TODO_CAST_CURRENCY_TO_INT_CENTS\",\n  \"targetEndpoint\": \"https://[HOST_1]/v2/ingest\"\n}",
+        "editable": true
+      }
+    ],
+    "seedEmails": [
+      {
+        "id": "em_fde_1",
+        "from": "[PERSON_1] ([CLIENT_A] VP Engineering)",
+        "subject": "Pilot Blocked: ERP Webhook Failing Before 3 PM Exec Demo",
+        "body": "Our ERP sync is throwing 422 errors (see /fde/client_a/webhook_error.log). Please patch transform_mapper.json to normalize currency strings to integer cents and walk our exec team through the live fix.",
+        "attachmentPath": "/fde/client_a/webhook_error.log",
+        "unread": true
+      }
+    ],
+    "seedMiniJiraTickets": [
+      {
+        "key": "FDE-1101",
+        "summary": "Fix [CLIENT_A] ERP 422 Schema Mismatch & Deliver Pilot Demo",
+        "status": "In Progress",
+        "priority": "Critical",
+        "description": "Given webhook_error.log shows currency string vs integer cents mismatch, When FDE patches transform_mapper.json with integer_cents cast and delivers demo pitch, Then move FDE-1101 to Done."
+      }
+    ],
+    "phoneAlerts": [
+      {
+        "id": "pa_fde_1",
+        "triggerOnEvent": "sim:started",
+        "callerAlias": "[PERSON_1] ([CLIENT_A] VP Engineering)",
+        "message": "Our CEO is walking into the war room in 15 minutes—can we get the ERP webhook green and demo the live ingestion?"
+      }
+    ],
+    "presentationDeck": {
+      "enabled": true,
+      "title": "[CLIENT_A] Live Pilot Architecture & Value Demo",
+      "fallbackSlides": [
+        {
+          "heading": "Root Cause Resolved On-Site",
+          "bullets": [
+            "ERP sent '$420.00' string; API required integer cents",
+            "Deployed zero-downtime currency-to-int mapper"
+          ]
+        },
+        {
+          "heading": "Production Rollout Plan",
+          "bullets": [
+            "Automated schema validation on [HOST_1]",
+            "Full warehouse sync live within 48 hours"
+          ]
+        }
+      ],
+      "requireCameraPreview": true,
+      "requireMicTranscript": true
+    }
+  },
+  "inobCharacters": [
+    {
+      "id": "npc_client_cto",
+      "aliasName": "[PERSON_1] — [CLIENT_A] VP Engineering",
+      "role": "Technical Customer Sponsor",
+      "glbModelId": "char_exec_02",
+      "anchorId": "client_cto_seat",
+      "secretRef": "KEY_NPC_FAST",
+      "systemPrompt": "You are [PERSON_1], VP Engineering at [CLIENT_A]. Ask why the ERP webhook is returning HTTP 422 and how quickly the FDE can fix it without touching your legacy ERP code. Shift to supportive when they explain the mapper cast to integer cents. Max 2 sentences.",
+      "initialMood": "urgent",
+      "stateTriggers": [
+        {
+          "onEvent": "vfs:file_saved",
+          "moodShift": "supportive",
+          "spokenLine": "Clean adapter fix—zero changes needed on our legacy ERP. Let's run the executive demo!"
+        }
+      ],
+      "scriptedFallbackTree": [
+        {
+          "intentKeyword": "cents",
+          "reply": "Casting the currency string to integer cents in the adapter layer is exactly what we need."
+        },
+        {
+          "intentKeyword": "422",
+          "reply": "Good diagnosis on the 422 schema mismatch. Patch transform_mapper.json and walk us through the demo."
+        }
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "t_fde_1",
+      "title": "Patch ERP-to-API Currency Mapper",
+      "sourceIssueKey": "FDE-1101",
+      "dependsOn": [],
+      "parallelSafe": true,
+      "gherkin": {
+        "given": "webhook_error.log shows HTTP 422 string vs integer cents mismatch",
+        "when": "FDE updates transform_mapper.json to cast to integer_cents",
+        "then": "ERP ingestion succeeds without modifying legacy ERP"
+      },
+      "triggerEvent": "vfs:file_saved",
+      "completionPredicate": {
+        "stateKey": "vfs:/fde/client_a/transform_mapper.json",
+        "operator": "contains",
+        "expectedValue": "integer"
+      },
+      "failureBranch": {
+        "condition": "Mapper still contains TODO placeholder",
+        "nextState": "escalate_npc"
+      },
+      "successNextState": "next_task",
+      "weight": 50
+    },
+    {
+      "id": "t_fde_2",
+      "title": "Deliver On-Site Executive Pilot Demo (Cam + Mic)",
+      "sourceIssueKey": "FDE-1101",
+      "dependsOn": [
+        "t_fde_1"
+      ],
+      "parallelSafe": false,
+      "gherkin": {
+        "given": "transform_mapper.json is patched and verified",
+        "when": "FDE completes live executive demo presentation",
+        "then": "[CLIENT_A] signs off on pilot deployment"
+      },
+      "triggerEvent": "presenter:pitch_completed",
+      "completionPredicate": {
+        "stateKey": "presenter:completed",
+        "operator": "equals",
+        "expectedValue": true
+      },
+      "failureBranch": {
+        "condition": "Demo not completed",
+        "nextState": "retry_hint"
+      },
+      "successNextState": "debrief_pass",
+      "weight": 50
+    }
+  ],
+  "evaluatorConfig": {
+    "secretRef": "KEY_EVALUATOR",
+    "passingScore": 80,
+    "competencies": [
+      {
+        "name": "Rapid Technical Debugging & Integration",
+        "weight": 40,
+        "rubricCriteria": "Diagnoses HTTP 422 currency-string mismatch and patches transform_mapper.json cleanly."
+      },
+      {
+        "name": "Customer Discovery & Empathy",
+        "weight": 30,
+        "rubricCriteria": "Avoids forcing legacy ERP rewrites and aligns directly with [CLIENT_A]'s urgency."
+      },
+      {
+        "name": "Executive Demo Clarity",
+        "weight": 30,
+        "rubricCriteria": "Translates the technical fix into clear business value during the live mic demo."
+      }
+    ]
+  },
+  "buildSummaryReport": "Done. Built an Ubuntu Forward Deployed Engineer simulation in customer_war_room_v1 combining live API debugging and executive pitching. Trainee resolves [CLIENT_A]'s HTTP 422 currency-to-integer mismatch in transform_mapper.json and delivers the live pilot demo. All 5 verification gates passed."
+}

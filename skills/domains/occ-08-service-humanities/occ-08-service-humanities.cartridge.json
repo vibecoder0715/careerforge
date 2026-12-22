@@ -1,0 +1,176 @@
+{
+  "schemaVersion": "2.0",
+  "id": "tpl-occ-08-service-humanities",
+  "title": "Frontline Counter, Customer Empathy & Promoter Interaction",
+  "targetAudience": "secondary_school",
+  "domainPack": "occ-08-service-humanities",
+  "sourceJiraProject": "SVC",
+  "sourceIssueKeys": [
+    "SVC-801"
+  ],
+  "world": {
+    "roomGlbId": "retail_counter_booth_v1",
+    "activePropIds": [
+      "pos_register_terminal",
+      "promo_display_stand",
+      "counter_menu_board",
+      "office_phone"
+    ],
+    "screenMountPropId": "pos_register_terminal"
+  },
+  "osProfile": {
+    "skin": "windows",
+    "hostname": "pos-counter-08",
+    "enabledApps": [
+      "docs",
+      "mail",
+      "mini_jira",
+      "phone"
+    ],
+    "vfsFiles": [
+      {
+        "path": "/counter/Shift_Reflection.md",
+        "mimeType": "text/markdown",
+        "content": "# Customer Interaction & Shift Notes\n- How I calmed or helped [PERSON_1]: \n- Solution Offered (Replacement / Voucher / Product Demo): \n- What I would try next time: ",
+        "editable": true
+      }
+    ],
+    "seedEmails": [
+      {
+        "id": "em_svc_1",
+        "from": "[PERSON_2] (Shift Mentor)",
+        "subject": "Welcome to the Counter! Quick Friendly Tips",
+        "body": "No stress today—focus on listening warmly to customers. If someone has a wrong order or asks about a promotion, acknowledge their feelings first, offer a helpful fix, and jot a quick note in Shift_Reflection.md.",
+        "unread": true
+      }
+    ],
+    "seedMiniJiraTickets": [
+      {
+        "key": "SVC-801",
+        "summary": "Help Frustrated Customer at Counter & Log Shift Reflection",
+        "status": "In Progress",
+        "priority": "Medium",
+        "description": "Given a customer received a cold meal or wants a product recommendation, When trainee responds with warmth and logs Shift_Reflection.md, Then move SVC-801 to Done."
+      }
+    ],
+    "phoneAlerts": [
+      {
+        "id": "pa_svc_1",
+        "triggerOnEvent": "sim:started",
+        "callerAlias": "[PERSON_2] (Shift Mentor)",
+        "message": "Hey! You've got a customer at the counter who waited a bit long. Take a breath, smile, and handle it your way—I'm here if you need backup."
+      }
+    ],
+    "presentationDeck": {
+      "enabled": false,
+      "title": "",
+      "fallbackSlides": [],
+      "requireCameraPreview": false,
+      "requireMicTranscript": false
+    }
+  },
+  "inobCharacters": [
+    {
+      "id": "npc_customer",
+      "aliasName": "[PERSON_1] — Walk-In Customer",
+      "role": "Customer / Client",
+      "glbModelId": "char_customer_01",
+      "anchorId": "customer_queue",
+      "secretRef": "KEY_NPC_FAST",
+      "systemPrompt": "You are [PERSON_1], a tired customer whose counter order was delayed. Start mildly frustrated, but warm up quickly whenever the trainee shows politeness, empathy, or offers a helpful fix. Keep replies natural and under 2 sentences.",
+      "initialMood": "urgent",
+      "stateTriggers": [
+        {
+          "onEvent": "inob:dialogue_turn",
+          "moodShift": "supportive",
+          "spokenLine": "Thanks for listening and sorting that out so kindly—I really appreciate it!"
+        }
+      ],
+      "scriptedFallbackTree": [
+        {
+          "intentKeyword": "sorry",
+          "reply": "Thank you for apologizing—I know it's busy today. A fresh replacement would be great."
+        },
+        {
+          "intentKeyword": "help",
+          "reply": "I appreciate your patience! Can you also tell me about the combo promo on the stand?"
+        }
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "t_svc_1",
+      "title": "Engage Warmly With Customer at Counter",
+      "sourceIssueKey": "SVC-801",
+      "dependsOn": [],
+      "parallelSafe": true,
+      "gherkin": {
+        "given": "Customer [PERSON_1] is waiting at the counter",
+        "when": "Trainee talks with [PERSON_1] and logs Shift_Reflection.md",
+        "then": "Positive human rapport is built"
+      },
+      "triggerEvent": "vfs:file_saved",
+      "completionPredicate": {
+        "stateKey": "vfs:/counter/Shift_Reflection.md",
+        "operator": "exists",
+        "expectedValue": true
+      },
+      "failureBranch": {
+        "condition": "Reflection not yet saved",
+        "nextState": "retry_hint"
+      },
+      "successNextState": "next_task",
+      "weight": 50
+    },
+    {
+      "id": "t_svc_2",
+      "title": "Wrap Up Counter Shift Ticket",
+      "sourceIssueKey": "SVC-801",
+      "dependsOn": [
+        "t_svc_1"
+      ],
+      "parallelSafe": false,
+      "gherkin": {
+        "given": "Customer interaction and reflection are complete",
+        "when": "Trainee moves SVC-801 to Done",
+        "then": "Supportive coach debrief is generated"
+      },
+      "triggerEvent": "mini_jira:status_changed",
+      "completionPredicate": {
+        "stateKey": "mini_jira:SVC-801.status",
+        "operator": "equals",
+        "expectedValue": "Done"
+      },
+      "failureBranch": {
+        "condition": "Ticket still open",
+        "nextState": "retry_hint"
+      },
+      "successNextState": "debrief_pass",
+      "weight": 50
+    }
+  ],
+  "evaluatorConfig": {
+    "secretRef": "KEY_EVALUATOR",
+    "gradingMode": "SUPPORTIVE_PERMISSIVE",
+    "passingScore": 60,
+    "competencies": [
+      {
+        "name": "Empathy & Human Warmth (Supportive Grading)",
+        "weight": 40,
+        "rubricCriteria": "PERMISSIVE COACH MODE: Praise genuine kindness, patience, and listening; offer gentle, encouraging phrasing tips rather than strict deductions."
+      },
+      {
+        "name": "Practical Problem-Solving",
+        "weight": 35,
+        "rubricCriteria": "PERMISSIVE COACH MODE: Credit any reasonable, customer-friendly resolution and suggest 1–2 creative alternatives."
+      },
+      {
+        "name": "Self-Reflection & Confidence",
+        "weight": 25,
+        "rubricCriteria": "PERMISSIVE COACH MODE: Encourage thoughtful reflection in Shift_Reflection.md with uplifting next-step ideas."
+      }
+    ]
+  },
+  "buildSummaryReport": "Done. Compiled a supportive, permissive-grading counter/service simulation in retail_counter_booth_v1 for retail, fast-food, promoter, and humanities roles. The AI Evaluator acts as an encouraging coach offering practical suggestions rather than stiff deductions. All 5 verification gates passed."
+}

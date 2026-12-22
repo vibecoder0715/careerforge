@@ -1,0 +1,183 @@
+{
+  "schemaVersion": "2.0",
+  "id": "tpl-occ-03-it-cyber-ml-net",
+  "title": "SOC Incident, Network Routing & ML Drift Triage",
+  "targetAudience": "company_intern",
+  "domainPack": "occ-03-it-cyber-ml-net",
+  "sourceJiraProject": "SEC",
+  "sourceIssueKeys": [
+    "SEC-304"
+  ],
+  "world": {
+    "roomGlbId": "soc_engineering_pod_v1",
+    "activePropIds": [
+      "dual_monitor_desk",
+      "server_rack_led",
+      "soc_wall_screen",
+      "office_phone"
+    ],
+    "screenMountPropId": "soc_wall_screen"
+  },
+  "osProfile": {
+    "skin": "ubuntu",
+    "hostname": "sec-ubuntu-01",
+    "enabledApps": [
+      "terminal",
+      "explorer",
+      "mini_jira",
+      "mail",
+      "docs",
+      "phone"
+    ],
+    "vfsFiles": [
+      {
+        "path": "/var/log/net_firewall.log",
+        "mimeType": "text/plain",
+        "content": "2026-12-21T08:01Z WARN src=[HOST_1] dst=[HOST_2]:443 SYN_FLOOD rate=9400/s\n2026-12-21T08:02Z ERR ml-inference-svc latency_ms=2840 drift_score=0.41",
+        "editable": false
+      },
+      {
+        "path": "/home/engineer/mitigation.sh",
+        "mimeType": "text/plain",
+        "content": "#!/bin/bash\n# TODO: Add rule to block [HOST_1] and rollback ml-inference-svc\n",
+        "editable": true
+      }
+    ],
+    "seedEmails": [
+      {
+        "id": "em_it_1",
+        "from": "[PERSON_1] (Principal SRE)",
+        "subject": "P1 Alert: Traffic spike + ML latency on [HOST_2]",
+        "body": "Inspect /var/log/net_firewall.log in Terminal, patch mitigation.sh to block [HOST_1], and transition SEC-304 to In Review.",
+        "unread": true
+      }
+    ],
+    "seedMiniJiraTickets": [
+      {
+        "key": "SEC-304",
+        "summary": "Mitigate [HOST_1] SYN Flood & ML Inference Latency Spike",
+        "status": "In Progress",
+        "priority": "Critical",
+        "description": "Given firewall and ML logs, When engineer blocks [HOST_1] in mitigation.sh and runs terminal verification, Then move SEC-304 to In Review."
+      }
+    ],
+    "phoneAlerts": [
+      {
+        "id": "pa_it_1",
+        "triggerOnEvent": "sim:started",
+        "callerAlias": "[PERSON_1] (Principal SRE)",
+        "message": "P1 bridge is live. Check /var/log/net_firewall.log immediately—[HOST_2] is dropping packets."
+      }
+    ],
+    "presentationDeck": {
+      "enabled": false,
+      "title": "",
+      "fallbackSlides": [],
+      "requireCameraPreview": false,
+      "requireMicTranscript": false
+    }
+  },
+  "inobCharacters": [
+    {
+      "id": "npc_sre_lead",
+      "aliasName": "[PERSON_1] — Principal SRE",
+      "role": "Incident Commander",
+      "glbModelId": "char_eng_01",
+      "anchorId": "pod_entrance",
+      "secretRef": "KEY_NPC_FAST",
+      "systemPrompt": "You are [PERSON_1], Incident Commander. Ask the trainee which source host is flooding [HOST_2] and whether they checked the ML drift score. Keep replies under 2 sentences.",
+      "initialMood": "urgent",
+      "stateTriggers": [
+        {
+          "onEvent": "terminal:cmd_executed",
+          "moodShift": "supportive",
+          "spokenLine": "Nice terminal diagnostics. Save mitigation.sh and update SEC-304."
+        }
+      ],
+      "scriptedFallbackTree": [
+        {
+          "intentKeyword": "host_1",
+          "reply": "Confirmed—[HOST_1] is the SYN flood source. Add a block rule in mitigation.sh."
+        },
+        {
+          "intentKeyword": "drift",
+          "reply": "Good eye on the 0.41 drift score; flag it in your SEC-304 comment."
+        }
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "t_it_1",
+      "title": "Inspect Firewall & ML Logs in Terminal",
+      "sourceIssueKey": "SEC-304",
+      "dependsOn": [],
+      "parallelSafe": true,
+      "gherkin": {
+        "given": "Ubuntu terminal is open with /var/log/net_firewall.log",
+        "when": "Engineer runs cat/grep on the log and writes mitigation.sh",
+        "then": "mitigation.sh blocks [HOST_1]"
+      },
+      "triggerEvent": "vfs:file_saved",
+      "completionPredicate": {
+        "stateKey": "vfs:/home/engineer/mitigation.sh",
+        "operator": "contains",
+        "expectedValue": "[HOST_1]"
+      },
+      "failureBranch": {
+        "condition": "Wrong host blocked",
+        "nextState": "escalate_npc"
+      },
+      "successNextState": "next_task",
+      "weight": 55
+    },
+    {
+      "id": "t_it_2",
+      "title": "Transition SEC-304 to In Review",
+      "sourceIssueKey": "SEC-304",
+      "dependsOn": [
+        "t_it_1"
+      ],
+      "parallelSafe": false,
+      "gherkin": {
+        "given": "Mitigation script is verified",
+        "when": "Engineer moves SEC-304 to In Review",
+        "then": "Incident Commander signs off"
+      },
+      "triggerEvent": "mini_jira:status_changed",
+      "completionPredicate": {
+        "stateKey": "mini_jira:SEC-304.status",
+        "operator": "equals",
+        "expectedValue": "In Review"
+      },
+      "failureBranch": {
+        "condition": "Ticket not updated",
+        "nextState": "retry_hint"
+      },
+      "successNextState": "debrief_pass",
+      "weight": 45
+    }
+  ],
+  "evaluatorConfig": {
+    "secretRef": "KEY_EVALUATOR",
+    "passingScore": 75,
+    "competencies": [
+      {
+        "name": "Network & Security Triage",
+        "weight": 45,
+        "rubricCriteria": "Accurately isolates [HOST_1] SYN flood from firewall logs."
+      },
+      {
+        "name": "ML/System Observability",
+        "weight": 30,
+        "rubricCriteria": "Identifies latency and 0.41 model drift score."
+      },
+      {
+        "name": "Incident Hygiene",
+        "weight": 25,
+        "rubricCriteria": "Clean mitigation script and timely Jira transition."
+      }
+    ]
+  },
+  "buildSummaryReport": "Done. Built an Ubuntu SOC/engineering simulation covering networking, cybersecurity logs, and ML drift triage. Trainee inspects firewall logs in Terminal, patches mitigation.sh for [HOST_1], and updates SEC-304. All 5 verification gates passed."
+}

@@ -1,0 +1,186 @@
+{
+  "schemaVersion": "2.0",
+  "id": "tpl-occ-06-research-lab",
+  "title": "Wet Lab Assay Validation, Contamination Check & LIMS Log",
+  "targetAudience": "university",
+  "domainPack": "occ-06-research-lab",
+  "sourceJiraProject": "LAB",
+  "sourceIssueKeys": [
+    "LAB-601"
+  ],
+  "world": {
+    "roomGlbId": "wet_research_lab_v1",
+    "activePropIds": [
+      "chemical_fume_hood",
+      "micro_centrifuge",
+      "pcr_thermocycler",
+      "uv_vis_spectrophotometer",
+      "micropipette_rack",
+      "desk_laptop"
+    ],
+    "screenMountPropId": "desk_laptop"
+  },
+  "osProfile": {
+    "skin": "ubuntu",
+    "hostname": "lims-lab-06",
+    "enabledApps": [
+      "explorer",
+      "sheet",
+      "docs",
+      "mini_jira",
+      "mail",
+      "phone"
+    ],
+    "vfsFiles": [
+      {
+        "path": "/lims/assays/PCR_Run_44.csv",
+        "mimeType": "text/csv",
+        "content": "Well,SampleID,CtValue,A260_280_Ratio,ControlFlag\nA1,Neg_Control,24.8,1.82,CONTAMINATED\nA2,Sample_B1,21.4,1.88,VALID\nA3,Pos_Control,18.2,1.90,VALID",
+        "editable": true
+      },
+      {
+        "path": "/lims/notebooks/Lab_Notebook_44.md",
+        "mimeType": "text/markdown",
+        "content": "# LIMS Entry — PCR Run 44\n- Negative Control Status: \n- Validity Decision (Accept / Reject Run): \n- Decontamination & Re-run Protocol: ",
+        "editable": true
+      }
+    ],
+    "seedEmails": [
+      {
+        "id": "em_lab_1",
+        "from": "[PERSON_1] (Principal Investigator)",
+        "subject": "PCR Run 44 Spectrophotometer & Ct Export Ready",
+        "body": "Review /lims/assays/PCR_Run_44.csv before releasing Sample_B1 results. Check Well A1 (Neg_Control) carefully, log your decision in Lab_Notebook_44.md, and update LAB-601.",
+        "attachmentPath": "/lims/assays/PCR_Run_44.csv",
+        "unread": true
+      }
+    ],
+    "seedMiniJiraTickets": [
+      {
+        "key": "LAB-601",
+        "summary": "Validate PCR Run 44 & Enforce Negative Control QA Gate",
+        "status": "In Progress",
+        "priority": "Critical",
+        "description": "Given Well A1 Neg_Control shows Ct 24.8 (contaminated), When researcher rejects Run 44 in Lab_Notebook_44.md, Then move LAB-601 to In Review."
+      }
+    ],
+    "phoneAlerts": [
+      {
+        "id": "pa_lab_1",
+        "triggerOnEvent": "sim:started",
+        "callerAlias": "[PERSON_1] (Principal Investigator)",
+        "message": "Remember GLP protocol: never publish a PCR run if the Negative Control amplifies."
+      }
+    ],
+    "presentationDeck": {
+      "enabled": false,
+      "title": "",
+      "fallbackSlides": [],
+      "requireCameraPreview": false,
+      "requireMicTranscript": false
+    }
+  },
+  "inobCharacters": [
+    {
+      "id": "npc_pi",
+      "aliasName": "[PERSON_1] — Principal Investigator",
+      "role": "Lab Director",
+      "glbModelId": "char_scientist_01",
+      "anchorId": "pcr_bench",
+      "secretRef": "KEY_NPC_FAST",
+      "systemPrompt": "You are [PERSON_1], Principal Investigator. Ask the trainee whether PCR Run 44 can be accepted. Expect them to spot Well A1 Neg_Control amplification (Ct 24.8) and reject the run. Max 2 sentences.",
+      "initialMood": "neutral",
+      "stateTriggers": [
+        {
+          "onEvent": "vfs:file_saved",
+          "moodShift": "supportive",
+          "spokenLine": "Good scientific rigor. Move LAB-601 to In Review so we schedule a fresh pipette & reagent prep."
+        }
+      ],
+      "scriptedFallbackTree": [
+        {
+          "intentKeyword": "reject",
+          "reply": "Correct—a Ct of 24.8 in the Negative Control invalidates the entire run. Document decontamination steps."
+        },
+        {
+          "intentKeyword": "contamination",
+          "reply": "Spot on. Flag Well A1 in Lab_Notebook_44.md and quarantine the master mix."
+        }
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "t_lab_1",
+      "title": "Reject Contaminated PCR Run in LIMS Notebook",
+      "sourceIssueKey": "LAB-601",
+      "dependsOn": [],
+      "parallelSafe": true,
+      "gherkin": {
+        "given": "PCR_Run_44.csv shows Well A1 Neg_Control Ct 24.8",
+        "when": "Researcher saves Lab_Notebook_44.md with Reject decision",
+        "then": "Contaminated data is quarantined"
+      },
+      "triggerEvent": "vfs:file_saved",
+      "completionPredicate": {
+        "stateKey": "vfs:/lims/notebooks/Lab_Notebook_44.md",
+        "operator": "contains",
+        "expectedValue": "Reject"
+      },
+      "failureBranch": {
+        "condition": "Run erroneously accepted",
+        "nextState": "escalate_npc"
+      },
+      "successNextState": "next_task",
+      "weight": 55
+    },
+    {
+      "id": "t_lab_2",
+      "title": "Submit LIMS Quarantine Ticket",
+      "sourceIssueKey": "LAB-601",
+      "dependsOn": [
+        "t_lab_1"
+      ],
+      "parallelSafe": false,
+      "gherkin": {
+        "given": "Lab_Notebook_44.md documents rejection and decontamination",
+        "when": "Researcher transitions LAB-601 to In Review",
+        "then": "PI approves re-run"
+      },
+      "triggerEvent": "mini_jira:status_changed",
+      "completionPredicate": {
+        "stateKey": "mini_jira:LAB-601.status",
+        "operator": "equals",
+        "expectedValue": "In Review"
+      },
+      "failureBranch": {
+        "condition": "Ticket not updated",
+        "nextState": "retry_hint"
+      },
+      "successNextState": "debrief_pass",
+      "weight": 45
+    }
+  ],
+  "evaluatorConfig": {
+    "secretRef": "KEY_EVALUATOR",
+    "passingScore": 80,
+    "competencies": [
+      {
+        "name": "Assay Quality Control",
+        "weight": 45,
+        "rubricCriteria": "Identifies Well A1 Negative Control contamination and rejects Run 44."
+      },
+      {
+        "name": "GLP & LIMS Documentation",
+        "weight": 35,
+        "rubricCriteria": "Records clear decontamination and re-run steps in Lab_Notebook_44.md."
+      },
+      {
+        "name": "Lab Safety & Escalation",
+        "weight": 20,
+        "rubricCriteria": "Notifies PI and transitions LAB-601 accurately."
+      }
+    ]
+  },
+  "buildSummaryReport": "Done. Compiled an Ubuntu wet-lab simulation in wet_research_lab_v1 with fume hood, centrifuge, PCR, spectrophotometer, and LIMS workflows. Trainee spots Negative Control contamination in Run 44, rejects the batch, and updates LAB-601. All 5 verification gates passed."
+}

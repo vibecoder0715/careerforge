@@ -1,0 +1,199 @@
+{
+  "schemaVersion": "2.0",
+  "id": "tpl-occ-10-management",
+  "title": "Q4 Launch Crisis: Budget Trade-Off & Executive Board Briefing",
+  "targetAudience": "company_onboarding",
+  "domainPack": "occ-10-management",
+  "sourceJiraProject": "MGT",
+  "sourceIssueKeys": [
+    "MGT-1001"
+  ],
+  "world": {
+    "roomGlbId": "executive_war_room_v1",
+    "activePropIds": [
+      "desk_laptop",
+      "boardroom_projector",
+      "conference_phone",
+      "whiteboard"
+    ],
+    "screenMountPropId": "boardroom_projector"
+  },
+  "osProfile": {
+    "skin": "macos",
+    "hostname": "exec-pmo-10",
+    "enabledApps": [
+      "sheet",
+      "mini_jira",
+      "mail",
+      "docs",
+      "phone",
+      "presenter"
+    ],
+    "vfsFiles": [
+      {
+        "path": "/pmo/Q4_Budget_Tradeoff.csv",
+        "mimeType": "text/csv",
+        "content": "Workstream,CostUSD,LaunchCritical,DelayRiskDays,Decision\nCore_API_Auth,45000,YES,14,KEEP\nMobile_DarkMode,25000,NO,0,DEFER_CANDIDATE\nCloud_Failover,30000,YES,10,KEEP",
+        "editable": true
+      },
+      {
+        "path": "/pmo/Exec_Decision_Memo.md",
+        "mimeType": "text/markdown",
+        "content": "# Q4 Launch Recovery Plan (Hard Cap: $80,000)\n- Deferred Scope: \n- Protected Critical Path: \n- Revised Total Spend: ",
+        "editable": true
+      }
+    ],
+    "seedEmails": [
+      {
+        "id": "em_mgt_1",
+        "from": "[PERSON_1] (COO)",
+        "subject": "Board Directive: Cut $20k Before Friday Launch Gate",
+        "body": "Our Q4 budget cap is strictly $80,000, but current workstreams total $100,000 in /pmo/Q4_Budget_Tradeoff.csv. Defer non-critical scope in Exec_Decision_Memo.md and present your recovery plan to the board.",
+        "attachmentPath": "/pmo/Q4_Budget_Tradeoff.csv",
+        "unread": true
+      }
+    ],
+    "seedMiniJiraTickets": [
+      {
+        "key": "MGT-1001",
+        "summary": "Re-baseline Q4 Launch Under $80k Cap & Deliver Board Briefing",
+        "status": "In Progress",
+        "priority": "Critical",
+        "description": "Given $100k spend vs $80k cap, When manager defers Mobile_DarkMode ($25k) in Exec_Decision_Memo.md and completes live presentation, Then move MGT-1001 to Done."
+      }
+    ],
+    "phoneAlerts": [
+      {
+        "id": "pa_mgt_1",
+        "triggerOnEvent": "sim:started",
+        "callerAlias": "[PERSON_1] (COO)",
+        "message": "The board joins in 10 minutes. Protect Core_API_Auth and Cloud_Failover—bring total spend under $80k."
+      }
+    ],
+    "presentationDeck": {
+      "enabled": true,
+      "title": "Q4 Launch Recovery & Budget Re-Baseline",
+      "fallbackSlides": [
+        {
+          "heading": "Budget Constraint",
+          "bullets": [
+            "Current total: $100,000 vs. $80,000 hard cap",
+            "Zero delay tolerated on launch-critical systems"
+          ]
+        },
+        {
+          "heading": "Recommended Trade-Off",
+          "bullets": [
+            "Defer Mobile_DarkMode ($25,000) to Q1",
+            "New total: $75,000 ($5,000 contingency buffer)"
+          ]
+        }
+      ],
+      "requireCameraPreview": true,
+      "requireMicTranscript": true
+    }
+  },
+  "inobCharacters": [
+    {
+      "id": "npc_coo",
+      "aliasName": "[PERSON_1] — Chief Operating Officer",
+      "role": "Executive Sponsor",
+      "glbModelId": "char_exec_01",
+      "anchorId": "stakeholder_left",
+      "secretRef": "KEY_NPC_FAST",
+      "systemPrompt": "You are [PERSON_1], COO. Challenge the trainee on how they will hit the $80k cap without delaying launch. Approve if they defer Mobile_DarkMode ($25k) and protect Core_API_Auth + Cloud_Failover. Max 2 sentences.",
+      "initialMood": "skeptical",
+      "stateTriggers": [
+        {
+          "onEvent": "presenter:pitch_completed",
+          "moodShift": "supportive",
+          "spokenLine": "Decisive trade-off—$75k leaves a $5k buffer and keeps launch on track. Approved."
+        }
+      ],
+      "scriptedFallbackTree": [
+        {
+          "intentKeyword": "darkmode",
+          "reply": "Deferring Mobile_DarkMode saves $25k with zero launch impact. Present that clearly to the board."
+        },
+        {
+          "intentKeyword": "75000",
+          "reply": "Bringing spend to $75,000 gives us a healthy $5k contingency. Lock it in Exec_Decision_Memo.md."
+        }
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "t_mgt_1",
+      "title": "Re-Baseline Scope Under $80k in Exec Memo",
+      "sourceIssueKey": "MGT-1001",
+      "dependsOn": [],
+      "parallelSafe": true,
+      "gherkin": {
+        "given": "Q4_Budget_Tradeoff.csv totals $100k with $80k cap",
+        "when": "Manager defers Mobile_DarkMode in Exec_Decision_Memo.md",
+        "then": "Launch-critical path is protected under budget"
+      },
+      "triggerEvent": "vfs:file_saved",
+      "completionPredicate": {
+        "stateKey": "vfs:/pmo/Exec_Decision_Memo.md",
+        "operator": "contains",
+        "expectedValue": "Mobile_DarkMode"
+      },
+      "failureBranch": {
+        "condition": "Critical path cut instead of non-critical scope",
+        "nextState": "escalate_npc"
+      },
+      "successNextState": "next_task",
+      "weight": 45
+    },
+    {
+      "id": "t_mgt_2",
+      "title": "Deliver Live Board Recovery Briefing (Cam + Mic)",
+      "sourceIssueKey": "MGT-1001",
+      "dependsOn": [
+        "t_mgt_1"
+      ],
+      "parallelSafe": false,
+      "gherkin": {
+        "given": "Exec_Decision_Memo.md is saved and deck is loaded",
+        "when": "Manager completes live board presentation",
+        "then": "Transcript is graded by AI Evaluator"
+      },
+      "triggerEvent": "presenter:pitch_completed",
+      "completionPredicate": {
+        "stateKey": "presenter:completed",
+        "operator": "equals",
+        "expectedValue": true
+      },
+      "failureBranch": {
+        "condition": "Briefing not delivered",
+        "nextState": "retry_hint"
+      },
+      "successNextState": "debrief_pass",
+      "weight": 55
+    }
+  ],
+  "evaluatorConfig": {
+    "secretRef": "KEY_EVALUATOR",
+    "passingScore": 75,
+    "competencies": [
+      {
+        "name": "Strategic Trade-Off & Budget Discipline",
+        "weight": 40,
+        "rubricCriteria": "Defers non-critical Mobile_DarkMode ($25k) to stay under $80k cap."
+      },
+      {
+        "name": "Executive Communication & Presence",
+        "weight": 35,
+        "rubricCriteria": "Clear, confident verbal briefing captured via mic transcript."
+      },
+      {
+        "name": "Risk & Critical-Path Protection",
+        "weight": 25,
+        "rubricCriteria": "Protects Core_API_Auth and Cloud_Failover with zero launch delay."
+      }
+    ]
+  },
+  "buildSummaryReport": "Done. Compiled a macOS executive war-room simulation in executive_war_room_v1 with budget trade-off sheets and live boardroom pitching. Trainee defers Mobile_DarkMode to meet the $80k cap and delivers the recovery briefing. All 5 verification gates passed."
+}

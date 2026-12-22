@@ -1,0 +1,36 @@
+{
+  "name": "careerforge",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CareerForge: Forge Cloud simulation builder, Rovo agent and rovo:mcp harness that compiles PII-scrubbed Jira workflows into playable 3D workplace simulations.",
+  "license": "MIT",
+  "scripts": {
+    "gen:contracts": "node scripts/gen-contracts.mjs",
+    "assets": "node scripts/copy-assets.mjs",
+    "pretest": "npm run gen:contracts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "build:ui": "npm --prefix static/app-ui run build",
+    "prebuild": "npm run gen:contracts",
+    "build": "tsc --noEmit && npm run build:ui && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-dist.mjs",
+    "check:dist": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-dist.mjs",
+    "check:bundle": "node scripts/forge-bundle-local.mjs",
+    "verify:live": "tsx scripts/verify-live.ts",
+    "benchmark": "tsx scripts/benchmark-ab.ts",
+    "demo:harness": "tsx scripts/demo-mcp-harness.ts",
+    "lint": "forge lint"
+  },
+  "dependencies": {
+    "@forge/api": "^8.6.1",
+    "@forge/kvs": "^2.1.5",
+    "@forge/resolver": "^2.0.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@forge/cli": "16.2.0",
+    "@types/node": "^22.20.8",
+    "tsx": "^4.23.16",
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

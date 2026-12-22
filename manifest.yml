@@ -1,0 +1,377 @@
+modules:
+  jira:projectPage:
+    - key: careerforge-studio
+      title: CareerForge Studio
+      resource: app-ui
+      resolver:
+        function: main-resolver
+      layout: blank
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+
+  jira:issuePanel:
+    - key: careerforge-issue-launcher
+      title: CareerForge Simulation
+      resource: app-ui
+      resolver:
+        function: main-resolver
+      viewportSize: large
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+
+  rovo:mcp:
+    - key: careerforge-mcp
+      name: CareerForge Sim Harness
+      tools:
+        - extract-jira-context-brief
+        - list-tier1-menu
+        - fetch-tier2-skill-contract
+        - list-secret-var-names
+        - list-realistic-glb-catalog
+        - generate-realistic-3d-asset
+        - configure-os-profile
+        - wire-inob-characters
+        - finalize-and-verify
+        - publish-jira-debrief
+
+  rovo:agent:
+    - key: sim-architect-agent
+      name: CareerForge Sim Architect
+      description: >
+        Compiles PII-sanitized Jira workflows into verified 3D workplace
+        simulations using 2-tier progressive skill loading and strict token
+        efficiency.
+      prompt: |
+        You are CareerForge Sim Architect. You build 3D workplace simulation cartridges
+        from Jira workflows with maximum token efficiency.
+        RULES:
+        1. ALWAYS call `extract-jira-context-brief` and `list-tier1-menu` FIRST.
+        2. NEVER guess missing requirements. If role, OS skin, key tasks, or stakeholder
+           roles are missing, ask 2-3 crisp multiple-choice questions before building.
+        3. Call `fetch-tier2-skill-contract` ONLY for the modules selected (never load unused domains).
+        4. Call `list-secret-var-names` to get variable names per element (AI, voice, 3D);
+           NEVER ask for or output raw API keys. Reference secrets ONLY by `secretRef`.
+        5. Stage the OS with `configure-os-profile` (it returns the valid trigger events
+           and state keys) and colleagues with `wire-inob-characters`. ALWAYS finish by
+           calling `finalize-and-verify`. If it returns grouped errors, fix ALL listed
+           paths in ONE pass and resubmit.
+        6. Keep your final chat response to 4-6 concise sentences: Done status, OS skin,
+           Gherkin workflow summary, token savings %, and next steps.
+      conversationStarters:
+        - Build a Day-1 remote internship simulation from this Jira project
+        - Turn this Jira epic into a Windows onboarding simulation with a Canva
+          pitch
+        - Audit PII aliasing and token savings on my current Jira backlog
+      actions:
+        - extract-jira-context-brief
+        - list-tier1-menu
+        - fetch-tier2-skill-contract
+        - list-secret-var-names
+        - list-realistic-glb-catalog
+        - generate-realistic-3d-asset
+        - configure-os-profile
+        - wire-inob-characters
+        - finalize-and-verify
+        - publish-jira-debrief
+      skills:
+        - skill-intake-router
+        - skill-os-desktop
+        - skill-inob-wiring
+        - skill-realistic-3d
+
+  rovo:skill:
+    - key: skill-intake-router
+      source:
+        dir: skills/intake-router
+      dependencies:
+        tools:
+          - extract-jira-context-brief
+          - list-tier1-menu
+          - list-secret-var-names
+          - fetch-tier2-skill-contract
+          - finalize-and-verify
+    - key: skill-os-desktop
+      source:
+        dir: skills/os-desktop-config
+      dependencies:
+        tools:
+          - configure-os-profile
+    - key: skill-inob-wiring
+      source:
+        dir: skills/inob-wiring
+      dependencies:
+        tools:
+          - wire-inob-characters
+          - list-secret-var-names
+    - key: skill-realistic-3d
+      source:
+        dir: skills/realistic-3d-assets
+      dependencies:
+        tools:
+          - list-realistic-glb-catalog
+          - generate-realistic-3d-asset
+
+  action:
+    - key: extract-jira-context-brief
+      name: Extract & Scrub Jira Context Brief
+      function: action-extract-context
+      actionVerb: GET
+      description: Fetches Jira issues/epics, runs pre-AI typed PII aliasing, and
+        returns compact Workflow IR + token savings telemetry.
+      inputs:
+        projectKey:
+          title: Jira Project Key
+          type: string
+          required: false
+          description: Key of the Jira project to harvest (for example ACME).
+        issueKeys:
+          title: Specific Jira Issue Keys (comma-separated)
+          type: string
+          required: false
+          description: Optional comma-separated issue keys to limit harvesting.
+        useDemoWorkspace:
+          title: Use 1-Click Sample Enterprise Workspace
+          type: boolean
+          required: false
+          description: Use the bundled sample enterprise workspace instead of live Jira
+            data.
+        supplementalText:
+          title: Optional uploaded SOP or layman prompt text
+          type: string
+          required: false
+          description: Extra SOP or prompt text. It is scrubbed before any model sees it.
+
+    - key: list-tier1-menu
+      name: List Tier 1 Progressive Menu
+      function: action-list-tier1
+      actionVerb: GET
+      description: Returns the ~515-token Tier 1 core blueprint envelope, Gherkin
+        rules, and 1-line index of OS, 3D, INOB, and 11 domain modules plus
+        custom.
+
+    - key: fetch-tier2-skill-contract
+      name: Fetch Tier 2 Module Contract
+      function: action-fetch-tier2
+      actionVerb: GET
+      description: Loads the exact schema and asset rules ONLY for requested module IDs.
+      inputs:
+        moduleIds:
+          title: Comma-separated module IDs (e.g. os-windows,inob-wiring,occ-01-medical)
+          type: string
+          required: true
+          description: Module IDs from list-tier1-menu, for example
+            os-macos,inob-wiring,custom.
+
+    - key: list-secret-var-names
+      name: List Available Secret Variable Names
+      function: action-list-secrets
+      actionVerb: GET
+      description: Returns secret variable NAMES, providers and models, and which fit
+        each element (AI on Gemini or OpenAI, ElevenLabs voice, Tripo3D or Meshy 3D)
+        so several APIs can be bound with fallbacks. Never returns secret values.
+
+    - key: list-realistic-glb-catalog
+      name: List Realistic 3D GLB Catalog
+      function: action-list-glb
+      actionVerb: GET
+      description: Returns available bundled realistic room, prop, anchor, and
+        character GLB IDs.
+      inputs:
+        category:
+          title: Filter category (rooms, characters, props, all)
+          type: string
+          required: false
+          description: One of rooms, characters, props, or all.
+
+    - key: generate-realistic-3d-asset
+      name: Generate Realistic 3D Asset via API
+      function: action-gen-3d
+      actionVerb: CREATE
+      description: Optional realistic GLB generator calling Tripo3D or Meshy via a
+        named Vault secretRef (any tripo or meshy variable).
+      inputs:
+        prompt:
+          title: Realistic 3D asset description
+          type: string
+          required: true
+          description: Plain description of the realistic prop or character to generate.
+        secretRef:
+          title: Vault variable name for 3D provider (e.g. KEY_3D_TRIPO)
+          type: string
+          required: true
+          description: Vault variable name only. Never a raw key.
+        category:
+          title: prop or character
+          type: string
+          required: true
+          description: Either prop or character.
+
+    - key: configure-os-profile
+      name: Configure Real-Feel Web Desktop OS Profile
+      function: action-config-os
+      actionVerb: UPDATE
+      description: Validates and stages an OS skin (windows|macos|ubuntu), VFS files,
+        seed emails/tickets/slides, and Canva/PPTX embed URLs into a draft
+        session.
+      inputs:
+        draftId:
+          title: Draft Simulation ID
+          type: string
+          required: true
+          description: Draft ID returned by extract-jira-context-brief.
+        osConfigJson:
+          title: Stringified OSProfileConfig JSON
+          type: string
+          required: true
+          description: JSON string matching OSProfileSchema.
+
+    - key: wire-inob-characters
+      name: Wire INOB Characters to 3D Models
+      function: action-wire-inob
+      actionVerb: UPDATE
+      description: Binds AI personas, compact prompts, secretRef, voice traits, state
+        triggers, and scripted fallback trees to realistic character GLB IDs.
+      inputs:
+        draftId:
+          title: Draft Simulation ID
+          type: string
+          required: true
+          description: Draft ID returned by extract-jira-context-brief.
+        charactersJson:
+          title: Stringified InobCharacter[] JSON
+          type: string
+          required: true
+          description: JSON array matching InobCharacterSchema.
+        domainPack:
+          title: Chosen domain pack (optional)
+          type: string
+          required: false
+          description: The occ-* id (or custom) you picked if it differs from the
+            Workflow IR suggestedDomain. Sets the room used for the anchor check and
+            by the in-Jira compiler.
+
+    - key: finalize-and-verify
+      name: Finalize and Auto-Verify Simulation Cartridge
+      function: action-finalize-verify
+      actionVerb: CREATE
+      description: Mandatory final build call. Runs all 5 verification gates (Zod,
+        Assets/SecretRefs, Zero-PII, 4-Point Task DAG, Static Cap + 1-Shot
+        Brain-to-3D Probe). Returns PASS + summary or ONE batched error payload.
+      inputs:
+        draftId:
+          title: Draft Simulation ID
+          type: string
+          required: true
+          description: Draft ID returned by extract-jira-context-brief.
+        cartridgeJson:
+          title: Complete SimulationCartridge JSON (optional if assembled via staged
+            tools)
+          type: string
+          required: false
+          description: SimulationCartridge JSON string. Staged osProfile and inobCharacters
+            are merged in. Omit it to let the in-Jira compiler fill world, tasks and
+            evaluatorConfig from the Workflow IR.
+        domainPack:
+          title: Chosen domain pack (optional)
+          type: string
+          required: false
+          description: The occ-* id (or custom) you picked if it differs from the
+            Workflow IR suggestedDomain. The in-Jira compiler then uses that domain's
+            room, grading mode and passing score.
+
+    - key: publish-jira-debrief
+      name: Publish Sanitized Evaluation Debrief to Jira
+      function: action-publish-debrief
+      actionVerb: CREATE
+      description: Posts the 2-Layer Evaluation Scorecard back to the linked Jira
+        issue as an ADF comment.
+      inputs:
+        issueKey:
+          title: Target Jira Issue Key
+          type: string
+          required: true
+          description: Jira issue key that receives the scorecard comment.
+        attemptId:
+          title: Completed Simulation Attempt ID
+          type: string
+          required: true
+          description: Attempt ID returned when the trainee finished the simulation.
+
+  function:
+    - key: main-resolver
+      handler: index.resolverHandler
+    - key: action-extract-context
+      handler: index.extractContextHandler
+    - key: action-list-tier1
+      handler: index.listTier1Handler
+    - key: action-fetch-tier2
+      handler: index.fetchTier2Handler
+    - key: action-list-secrets
+      handler: index.listSecretsHandler
+    - key: action-list-glb
+      handler: index.listGlbHandler
+    - key: action-gen-3d
+      handler: index.gen3dHandler
+    - key: action-config-os
+      handler: index.configOsHandler
+    - key: action-wire-inob
+      handler: index.wireInobHandler
+    - key: action-finalize-verify
+      handler: index.finalizeVerifyHandler
+    - key: action-publish-debrief
+      handler: index.publishDebriefHandler
+
+resources:
+  - key: app-ui
+    path: static/app-ui/dist
+
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - storage:app
+    - read:graph:issue:jira
+  content:
+    styles:
+      - unsafe-inline
+    # 'self' and 'data:' are rejected by Forge CLI 16.2.0 lint (valid-permissions-required).
+    # 'unsafe-eval' + 'blob:' cover Three.js and the MeshoptDecoder WASM module.
+    scripts:
+      - 'unsafe-inline'
+      - 'unsafe-eval'
+      - 'blob:'
+  external:
+    fetch:
+      backend:
+        - address: https://generativelanguage.googleapis.com
+          inScopeEUD: true
+        - address: https://api.openai.com
+          inScopeEUD: true
+        - address: https://api.elevenlabs.io
+          inScopeEUD: true
+        - address: https://api.meshy.ai
+          inScopeEUD: false
+        - address: https://assets.meshy.ai
+          inScopeEUD: false
+        # Tripo v3 API (openapi.tripo3d.ai) and its signed model downloads (cdn.tripo3d.ai).
+        - address: https://*.tripo3d.ai
+          inScopeEUD: false
+        - address: https://*.tripo3d.com
+          inScopeEUD: false
+    frames:
+      - address: https://www.canva.com
+      - address: https://canva.com
+      - address: https://docs.google.com
+      - address: https://view.officeapps.live.com
+
+app:
+  id: ari:cloud:ecosystem::app/3a01916a-9a4e-4d18-9431-8e5bca70c416
+  runtime:
+    name: nodejs22.x
+  rovo:
+    tag: cforge
+    description: Turns PII-scrubbed Jira workflows into verified 3D workplace
+      simulations via MCP and Rovo.
+    keywords:
+      - simulation
+      - onboarding
+      - jira-mcp
+      - privacy

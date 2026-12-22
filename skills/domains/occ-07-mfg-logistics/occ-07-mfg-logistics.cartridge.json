@@ -1,0 +1,185 @@
+{
+  "schemaVersion": "2.0",
+  "id": "tpl-occ-07-mfg-logistics",
+  "title": "Factory Material QA Hold & Logistics Dispatch Reroute",
+  "targetAudience": "company_onboarding",
+  "domainPack": "occ-07-mfg-logistics",
+  "sourceJiraProject": "MFG",
+  "sourceIssueKeys": [
+    "MFG-701"
+  ],
+  "world": {
+    "roomGlbId": "factory_floor_warehouse_v1",
+    "activePropIds": [
+      "cnc_machine_prop",
+      "tensile_tester_prop",
+      "pallet_rack_bay",
+      "wms_barcode_scanner",
+      "desk_laptop"
+    ],
+    "screenMountPropId": "desk_laptop"
+  },
+  "osProfile": {
+    "skin": "windows",
+    "hostname": "wms-plant-07",
+    "enabledApps": [
+      "sheet",
+      "explorer",
+      "mini_jira",
+      "mail",
+      "docs",
+      "phone"
+    ],
+    "vfsFiles": [
+      {
+        "path": "/plant/qa/Batch_Tensile_Log.csv",
+        "mimeType": "text/csv",
+        "content": "BatchID,Material,MinMPa,MeasuredMPa,DockBay,ShipmentStatus\nB-881,Al-6061-T6,310,322,Bay-2,READY\nB-882,Al-6061-T6,310,278,Bay-4,DISPATCH_PENDING",
+        "editable": true
+      },
+      {
+        "path": "/plant/logistics/Dispatch_Hold_Order.md",
+        "mimeType": "text/markdown",
+        "content": "# QA Hold & Logistics Reroute\n- Quarantined Batch: \n- Loading Dock Hold: \n- Replacement Batch for [CLIENT_A]: ",
+        "editable": true
+      }
+    ],
+    "seedEmails": [
+      {
+        "id": "em_mfg_1",
+        "from": "[PERSON_1] (Plant Operations Manager)",
+        "subject": "URGENT: Bay-4 Truck Loading in 20 Mins — Verify Tensile QA",
+        "body": "Check /plant/qa/Batch_Tensile_Log.csv immediately. If any Al-6061-T6 batch is below 310 MPa, issue a hold in Dispatch_Hold_Order.md and move MFG-701 to In Review.",
+        "attachmentPath": "/plant/qa/Batch_Tensile_Log.csv",
+        "unread": true
+      }
+    ],
+    "seedMiniJiraTickets": [
+      {
+        "key": "MFG-701",
+        "summary": "Quarantine Sub-Spec Batch B-882 (278 MPa) & Reroute [CLIENT_A] Shipment",
+        "status": "In Progress",
+        "priority": "Critical",
+        "description": "Given Batch B-882 measured 278 MPa (<310 MPa spec), When engineer logs QA hold for Bay-4 in Dispatch_Hold_Order.md, Then move MFG-701 to In Review."
+      }
+    ],
+    "phoneAlerts": [
+      {
+        "id": "pa_mfg_1",
+        "triggerOnEvent": "sim:started",
+        "callerAlias": "[PERSON_2] (Dock Logistics Lead)",
+        "message": "Carrier for [CLIENT_A] is backed into Bay-4. Confirm if Batch B-882 is cleared or on QA hold."
+      }
+    ],
+    "presentationDeck": {
+      "enabled": false,
+      "title": "",
+      "fallbackSlides": [],
+      "requireCameraPreview": false,
+      "requireMicTranscript": false
+    }
+  },
+  "inobCharacters": [
+    {
+      "id": "npc_dock_lead",
+      "aliasName": "[PERSON_2] — Dock Logistics Lead",
+      "role": "Warehouse Coordinator",
+      "glbModelId": "char_ops_01",
+      "anchorId": "loading_dock",
+      "secretRef": "KEY_NPC_FAST",
+      "systemPrompt": "You are [PERSON_2], Dock Logistics Lead at Bay-4. Ask if Batch B-882 passed tensile testing. If told it failed (278 MPa vs 310 MPa), immediately confirm you will hold Bay-4 and stage B-881. Max 2 sentences.",
+      "initialMood": "urgent",
+      "stateTriggers": [
+        {
+          "onEvent": "vfs:file_saved",
+          "moodShift": "supportive",
+          "spokenLine": "Hold order logged—Bay-4 is stopped and we are staging compliant Batch B-881."
+        }
+      ],
+      "scriptedFallbackTree": [
+        {
+          "intentKeyword": "b-882",
+          "reply": "Got it—stopping the Bay-4 forklift on B-882 right now. Switching dispatch to B-881."
+        },
+        {
+          "intentKeyword": "hold",
+          "reply": "Confirmed. File Dispatch_Hold_Order.md and update MFG-701 so plant QA has the audit trail."
+        }
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "t_mfg_1",
+      "title": "Issue QA Hold for Batch B-882 at Bay-4",
+      "sourceIssueKey": "MFG-701",
+      "dependsOn": [],
+      "parallelSafe": true,
+      "gherkin": {
+        "given": "Batch_Tensile_Log.csv shows B-882 at 278 MPa (<310 MPa)",
+        "when": "Engineer saves Dispatch_Hold_Order.md naming B-882",
+        "then": "Defective alloy shipment is stopped"
+      },
+      "triggerEvent": "vfs:file_saved",
+      "completionPredicate": {
+        "stateKey": "vfs:/plant/logistics/Dispatch_Hold_Order.md",
+        "operator": "contains",
+        "expectedValue": "B-882"
+      },
+      "failureBranch": {
+        "condition": "Defective batch shipped",
+        "nextState": "escalate_npc"
+      },
+      "successNextState": "next_task",
+      "weight": 55
+    },
+    {
+      "id": "t_mfg_2",
+      "title": "Close Plant QA Hold Ticket",
+      "sourceIssueKey": "MFG-701",
+      "dependsOn": [
+        "t_mfg_1"
+      ],
+      "parallelSafe": false,
+      "gherkin": {
+        "given": "Dispatch_Hold_Order.md is saved",
+        "when": "Engineer transitions MFG-701 to In Review",
+        "then": "Operations Manager approves replacement dispatch"
+      },
+      "triggerEvent": "mini_jira:status_changed",
+      "completionPredicate": {
+        "stateKey": "mini_jira:MFG-701.status",
+        "operator": "equals",
+        "expectedValue": "In Review"
+      },
+      "failureBranch": {
+        "condition": "Ticket not updated",
+        "nextState": "retry_hint"
+      },
+      "successNextState": "debrief_pass",
+      "weight": 45
+    }
+  ],
+  "evaluatorConfig": {
+    "secretRef": "KEY_EVALUATOR",
+    "passingScore": 80,
+    "competencies": [
+      {
+        "name": "Material QA Containment",
+        "weight": 45,
+        "rubricCriteria": "Stops sub-spec Al-6061-T6 Batch B-882 (278 MPa) before dispatch."
+      },
+      {
+        "name": "Logistics Rerouting",
+        "weight": 35,
+        "rubricCriteria": "Coordinates Bay-4 hold and substitutes compliant Batch B-881."
+      },
+      {
+        "name": "Plant Traceability",
+        "weight": 20,
+        "rubricCriteria": "Completes Dispatch_Hold_Order.md and MFG-701 transition."
+      }
+    ]
+  },
+  "buildSummaryReport": "Done. Built a Windows factory & logistics simulation in factory_floor_warehouse_v1 with tensile testing QA and WMS dock workflows. Trainee halts sub-spec Batch B-882 at Bay-4, reroutes B-881, and updates MFG-701. All 5 verification gates passed."
+}

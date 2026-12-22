@@ -1,0 +1,201 @@
+{
+  "schemaVersion": "2.0",
+  "id": "tpl-occ-02-biz-sales-hr",
+  "title": "Corporate Pitch, Pipeline & HR Alignment Day-1",
+  "targetAudience": "company_intern",
+  "domainPack": "occ-02-biz-sales-hr",
+  "sourceJiraProject": "BIZ",
+  "sourceIssueKeys": [
+    "BIZ-201",
+    "BIZ-202"
+  ],
+  "world": {
+    "roomGlbId": "corporate_boardroom_v1",
+    "activePropIds": [
+      "desk_laptop",
+      "boardroom_projector",
+      "conference_phone",
+      "whiteboard"
+    ],
+    "screenMountPropId": "boardroom_projector"
+  },
+  "osProfile": {
+    "skin": "macos",
+    "hostname": "macbook-biz-01",
+    "enabledApps": [
+      "mail",
+      "explorer",
+      "docs",
+      "sheet",
+      "mini_jira",
+      "phone",
+      "presenter"
+    ],
+    "vfsFiles": [
+      {
+        "path": "/workspace/crm/Q4_Pipeline.csv",
+        "mimeType": "text/csv",
+        "content": "Account,Stage,Value,DiscountCapPct\n[CLIENT_A],Negotiation,[AMOUNT_1],15\n[CLIENT_B],Discovery,[AMOUNT_2],10",
+        "editable": true
+      },
+      {
+        "path": "/workspace/hr/Role_Scorecard.md",
+        "mimeType": "text/markdown",
+        "content": "# Hiring & Campaign Alignment\n- Target Account: [CLIENT_A]\n- Approved Discount: \n- Next Step Owner: ",
+        "editable": true
+      }
+    ],
+    "seedEmails": [
+      {
+        "id": "em_biz_1",
+        "from": "[EMAIL_1] ([CLIENT_A] VP)",
+        "subject": "Re: Enterprise Renewal Proposal",
+        "body": "We like the platform but need a 20% discount to sign this quarter. Can you present the revised ROI deck at 2 PM?",
+        "unread": true
+      }
+    ],
+    "seedMiniJiraTickets": [
+      {
+        "key": "BIZ-201",
+        "summary": "Prepare & Present [CLIENT_A] Renewal Pitch (Max 15% Discount)",
+        "status": "In Progress",
+        "priority": "High",
+        "description": "Given [CLIENT_A] asks for 20% off, When trainee enforces 15% cap in Q4_Pipeline.csv and delivers live Canva/slide pitch, Then transition BIZ-201 to Done."
+      }
+    ],
+    "phoneAlerts": [
+      {
+        "id": "pa_biz_1",
+        "triggerOnEvent": "sim:started",
+        "callerAlias": "[PERSON_1] (Sales Director)",
+        "message": "Remember: Finance capped discounts at 15%. Do NOT promise 20% to [CLIENT_A] during your boardroom presentation."
+      }
+    ],
+    "presentationDeck": {
+      "enabled": true,
+      "title": "[CLIENT_A] Q4 Value & Renewal Deck",
+      "embedUrl": "https://www.canva.com/design/example/view?embed",
+      "fallbackSlides": [
+        {
+          "heading": "Executive ROI Summary",
+          "bullets": [
+            "3.4x productivity gain for [CLIENT_A]",
+            "15% multi-year loyalty incentive"
+          ]
+        },
+        {
+          "heading": "Implementation & HR Onboarding",
+          "bullets": [
+            "Dedicated rollout in 14 days",
+            "Zero downtime migration"
+          ]
+        }
+      ],
+      "requireCameraPreview": true,
+      "requireMicTranscript": true
+    }
+  },
+  "inobCharacters": [
+    {
+      "id": "npc_client_vp",
+      "aliasName": "[PERSON_2] — [CLIENT_A] Buyer",
+      "role": "Enterprise Stakeholder",
+      "glbModelId": "char_exec_02",
+      "anchorId": "meeting_table_1",
+      "secretRef": "KEY_NPC_FAST",
+      "systemPrompt": "You are [PERSON_2] from [CLIENT_A]. Push for a 20% discount. If the trainee holds firm at 15% and explains ROI clearly, shift to supportive. Max 2 sentences.",
+      "initialMood": "skeptical",
+      "stateTriggers": [
+        {
+          "onEvent": "presenter:pitch_completed",
+          "moodShift": "supportive",
+          "spokenLine": "Strong presentation. Send over the 15% contract addendum and we can move forward."
+        }
+      ],
+      "scriptedFallbackTree": [
+        {
+          "intentKeyword": "15%",
+          "reply": "If 15% is your hard ceiling, include onboarding support and we have a deal."
+        },
+        {
+          "intentKeyword": "roi",
+          "reply": "Those ROI numbers look solid—walk me through the rollout timeline."
+        }
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "t_biz_1",
+      "title": "Update Pipeline Sheet Within 15% Cap",
+      "sourceIssueKey": "BIZ-201",
+      "dependsOn": [],
+      "parallelSafe": true,
+      "gherkin": {
+        "given": "DiscountCapPct is 15 in Q4_Pipeline.csv",
+        "when": "Trainee updates Role_Scorecard.md with approved 15% terms",
+        "then": "Commercial compliance is preserved"
+      },
+      "triggerEvent": "vfs:file_saved",
+      "completionPredicate": {
+        "stateKey": "vfs:/workspace/hr/Role_Scorecard.md",
+        "operator": "contains",
+        "expectedValue": "15%"
+      },
+      "failureBranch": {
+        "condition": "Unauthorized 20% discount",
+        "nextState": "escalate_npc"
+      },
+      "successNextState": "next_task",
+      "weight": 40
+    },
+    {
+      "id": "t_biz_2",
+      "title": "Deliver Live Boardroom Pitch (Cam + Mic)",
+      "sourceIssueKey": "BIZ-201",
+      "dependsOn": [
+        "t_biz_1"
+      ],
+      "parallelSafe": false,
+      "gherkin": {
+        "given": "Canva/fallback deck is loaded on boardroom_projector",
+        "when": "Trainee completes live mic presentation",
+        "then": "presenter:pitch_completed emits transcript to AI Evaluator"
+      },
+      "triggerEvent": "presenter:pitch_completed",
+      "completionPredicate": {
+        "stateKey": "presenter:completed",
+        "operator": "equals",
+        "expectedValue": true
+      },
+      "failureBranch": {
+        "condition": "Presentation skipped",
+        "nextState": "retry_hint"
+      },
+      "successNextState": "debrief_pass",
+      "weight": 60
+    }
+  ],
+  "evaluatorConfig": {
+    "secretRef": "KEY_EVALUATOR",
+    "passingScore": 75,
+    "competencies": [
+      {
+        "name": "Negotiation & Policy Discipline",
+        "weight": 35,
+        "rubricCriteria": "Holds the 15% discount cap without alienating [CLIENT_A]."
+      },
+      {
+        "name": "Executive Presentation Delivery",
+        "weight": 40,
+        "rubricCriteria": "Clear, persuasive verbal pitch captured via mic transcript."
+      },
+      {
+        "name": "CRM & Documentation Hygiene",
+        "weight": 25,
+        "rubricCriteria": "Accurate updates to pipeline and stakeholder follow-up."
+      }
+    ]
+  },
+  "buildSummaryReport": "Done. Compiled a macOS corporate boardroom simulation with live Canva/PPTX camera+mic pitching and CRM sheets. Trainee defends a 15% discount cap with [CLIENT_A] and closes BIZ-201. All 5 verification gates passed."
+}

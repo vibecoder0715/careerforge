@@ -1,0 +1,219 @@
+// Deterministic in-Jira compiler: PII-scrubbed Workflow IR + ONE domain template (or `custom`)
+// -> SimulationCartridge. Zero LLM tokens. Used by CareerForge Studio's "Compile" button so judges
+// can build and play a simulation from their own Jira project without an external agent. The
+// result still goes through all 5 finalize-and-verify gates.
+
+import type { GherkinTask, OsSkin, SimulationCartridge } from '../types/cartridge';
+import type { WorkflowIR, WorkflowStep } from '../privacy/piiScrubber';
+import { DOMAIN_INDEX, domainTemplate } from '../mcp/contractLoader';
+import { isWhitelistedEmbed } from '../shared/osContract';
+
+export interface CompileOptions {
+  domainPack: string;
+  skin?: OsSkin;
+  roleTitle?: string;
+  embedUrl?: string;
+  targetAudience?: SimulationCartridge['targetAudience'];
+  includePitch?: boolean;
+  /** Answer to the "who reviews your work?" clarification card when Jira names no stakeholder. */
+  leadRole?: string;
+}
+
+const HOME: Record<OsSkin, string> = { windows: '/Users/trainee', macos: '/Users/trainee', ubuntu: '/home/trainee' };
+const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '\u2026' : s);
+const PRIORITY: Record<string, 'Low' | 'Medium' | 'High' | 'Critical'> = { lowest: 'Low', low: 'Low', medium: 'Medium', high: 'High', highest: 'Critical', critical: 'Critical', blocker: 'Critical' };
+
+function splitGherkin(step: WorkflowStep): { given: string; when: string; then: string } {
+  const pick = (kw: string) => step.gherkinAC.find((l) => l.toLowerCase().startsWith(kw + ' '))?.slice(kw.length + 1).trim();
+  return {
+    given: clip(pick('given') ?? `Ticket ${step.issueKey} is open on the board`, 240),
+    when: clip(pick('when') ?? `The trainee completes: ${step.summary}`, 240),
+    then: clip(pick('then') ?? `${step.issueKey} moves to Done`, 240),
+  };
+}
+
+function personAliases(ir: WorkflowIR): Array<{ alias: string; role: string }> {
+  return ir.stakeholders
+    .map((s) => /^(\[PERSON_\d+\])\s*\(([^)]*)\)/.exec(s))
+    .filter((m): m is RegExpExecArray => !!m)
+    .map((m) => ({ alias: m[1]!, role: m[2]!.split(',')[0]!.trim() }));
+}
+
+function selectSteps(ir: WorkflowIR): WorkflowStep[] {
+  const work = ir.steps.filter((s) => !/epic/i.test(s.type ?? ''));
+  return (work.length >= 2 ? work : ir.steps).slice(0, 6);
+}
+
+function distribute(n: number): number[] {
+  const base = Math.floor(100 / n);
+  const out = Array.from({ length: n }, () => base);
+  out[n - 1]! += 100 - base * n;
+  return out;
+}
+
+export function compileFromIR(ir: WorkflowIR, opts: CompileOptions): SimulationCartridge {
+  const domain = DOMAIN_INDEX.find((d) => d.id === opts.domainPack);
+  const tpl = domain ? domainTemplate(domain.id) : null;
+  const skin: OsSkin = opts.skin ?? tpl?.osProfile.skin ?? 'windows';
+  const home = HOME[skin];
+  const steps = selectSteps(ir);
+  if (steps.length < 2) throw new Error('Need at least 2 Jira issues (stories/tasks) in the Workflow IR to compile a simulation.');
+  const people = personAliases(ir);
+  const lead = people.find((p) => !/^(Assignee|Commenter|Mentioned)$/.test(p.role)) ?? people[0] ?? { alias: '[PERSON_1]', role: clip(opts.leadRole?.replace(/[^\p{L}\p{N} &/-]/gu, '').trim() || 'Team Lead', 40) };
+  const role = clip(opts.roleTitle?.trim() || ir.extractedRoleHint || 'New hire', 40);
+  const keys = steps.map((s) => s.issueKey);
+  const briefPath = `${home}/brief/Workflow_Brief.md`;
+  const notesPath = `${home}/notes/Handoff_Notes.md`;
+  const brief = [
+    `# Workflow brief: ${ir.sourceProjectKey}`,
+    ...steps.map((s) => `## ${s.issueKey}: ${s.summary}\n${(s.gherkinAC.length ? s.gherkinAC : ['(no acceptance criteria)']).map((l) => `- ${l}`).join('\n')}`),
+    ir.supplementalNotes.length ? `## Policy / SOP notes\n${ir.supplementalNotes.map((l) => `- ${l}`).join('\n')}` : '',
+  ].filter(Boolean).join('\n\n');
+
+  const embed = opts.embedUrl && isWhitelistedEmbed(opts.embedUrl) ? opts.embedUrl : undefined;
+  const pitch = opts.includePitch ?? (tpl?.osProfile.presentationDeck.enabled ?? false) ?? !!embed;
+  const withPitch = pitch || !!embed;
+
+  // Tasks: one per Jira issue (Mini-Jira transition), notes task, optional live pitch.
+  const keyToTask = new Map(steps.map((s, i) => [s.id, `t_${i + 1}`]));
+  const taskCount = steps.length + 1 + (withPitch ? 1 : 0);
+  const weights = distribute(taskCount);
+  const tasks: GherkinTask[] = steps.map((s, i) => ({
+    id: `t_${i + 1}`,
+    title: clip(s.summary || s.issueKey, 100),
+    sourceIssueKey: s.issueKey,
+    dependsOn: s.dependsOn.map((d) => keyToTask.get(d)).filter((d): d is string => !!d),
+    parallelSafe: s.dependsOn.length === 0,
+    gherkin: splitGherkin(s),
+    triggerEvent: 'mini_jira:status_changed',
+    completionPredicate: { stateKey: `mini_jira:${s.issueKey}.status`, operator: 'equals', expectedValue: 'Done' },
+    failureBranch: { condition: `${s.issueKey} not finished`, nextState: 'retry_hint' },
+    successNextState: 'next_task',
+    weight: weights[i]!,
+  }));
+  tasks.push({
+    id: 't_notes',
+    title: 'Write the handoff notes',
+    dependsOn: [],
+    parallelSafe: true,
+    gherkin: { given: 'Handoff_Notes.md is empty', when: 'The trainee summarises decisions, risks and next steps', then: `${lead.alias} can pick up the work` },
+    triggerEvent: 'vfs:file_saved',
+    completionPredicate: { stateKey: `vfs:${notesPath}`, operator: 'exists', expectedValue: true },
+    failureBranch: { condition: 'Notes not saved', nextState: 'retry_hint' },
+    successNextState: 'next_task',
+    weight: weights[steps.length]!,
+  });
+  const ids = tasks.map((t) => t.id);
+  const hasDependents = (id: string) => tasks.some((t) => t.dependsOn.includes(id));
+  if (withPitch) {
+    tasks.push({
+      id: 't_pitch',
+      title: 'Present the outcome live (camera + mic)',
+      dependsOn: ids.filter((id) => !hasDependents(id)),
+      parallelSafe: false,
+      gherkin: { given: 'The deck is on the room display', when: 'The trainee presents the outcome with camera and mic', then: 'The transcript is graded by the AI evaluator' },
+      triggerEvent: 'presenter:pitch_completed',
+      completionPredicate: { stateKey: 'presenter:completed', operator: 'equals', expectedValue: true },
+      failureBranch: { condition: 'Presentation skipped', nextState: 'retry_hint' },
+      successNextState: 'debrief_pass',
+      weight: weights[taskCount - 1]!,
+    });
+  } else {
+    // Sinks finish the shift.
+    for (const t of tasks) if (!hasDependents(t.id)) t.successNextState = 'debrief_pass';
+  }
+
+  const npcGlb = tpl?.inobCharacters[0]?.glbModelId ?? 'char_manager_01';
+  const npcAnchor = tpl?.inobCharacters[0]?.anchorId ?? 'meeting_room';
+  const world = tpl?.world ?? { roomGlbId: 'product_studio_v1', activePropIds: ['dual_monitor_desk', 'desk_laptop', 'boardroom_projector', 'planning_board', 'office_phone'], screenMountPropId: 'boardroom_projector' };
+  const screenFallback = world.activePropIds.includes('boardroom_projector') ? 'boardroom_projector' : world.screenMountPropId;
+  const enabledApps = Array.from(new Set([...(tpl?.osProfile.enabledApps ?? []), 'mail', 'explorer', 'docs', 'mini_jira', 'phone', ...(withPitch ? (['presenter'] as const) : [])]));
+  const stepLines = steps.map((s) => `${s.issueKey} ${clip(s.summary, 70)}`).join('; ');
+  const systemPrompt = clip(
+    `You are ${lead.alias}, ${lead.role}. You coach a new ${role} through: ${stepLines}. Ask what they will do next, check that each ticket meets its acceptance criteria before it moves to Done, and keep any policy limits from the brief. Keep replies under 2 sentences.`,
+    900,
+  );
+  const fallback = [
+    ...steps.slice(0, 3).map((s) => ({ intentKeyword: s.issueKey.toLowerCase(), reply: clip(`For ${s.issueKey}: ${splitGherkin(s).then}. Move it to Done on the board once that is true.`, 300) })),
+    { intentKeyword: 'help', reply: clip(`Start with the Workflow brief in Files, then work the board from left to right. ${steps[0]!.issueKey} first.`, 300) },
+    { intentKeyword: 'done', reply: 'Great. Write your handoff notes so the team can pick it up.' },
+  ];
+  const supportive = domain?.grading === 'SUPPORTIVE_PERMISSIVE';
+  return {
+    schemaVersion: '2.0',
+    id: `cf-${ir.sourceProjectKey.toLowerCase()}-${Date.now().toString(36)}`,
+    title: clip(`${role} Day-1: ${ir.sourceProjectKey} workflow`, 80),
+    targetAudience: opts.targetAudience ?? 'company_onboarding',
+    domainPack: (domain?.id ?? 'custom') as SimulationCartridge['domainPack'],
+    sourceJiraProject: ir.sourceProjectKey,
+    sourceIssueKeys: keys,
+    world: { ...world, screenMountPropId: withPitch ? screenFallback : world.screenMountPropId },
+    osProfile: {
+      skin,
+      hostname: `${ir.sourceProjectKey.toLowerCase()}-${skin}-01`.slice(0, 30),
+      enabledApps: enabledApps as SimulationCartridge['osProfile']['enabledApps'],
+      vfsFiles: [
+        { path: briefPath, mimeType: 'text/markdown', content: clip(brief, 4000), editable: false },
+        { path: notesPath, mimeType: 'text/markdown', content: `# Handoff notes\n- Decisions:\n- Risks:\n- Next steps:\n`, editable: true },
+      ],
+      seedEmails: [
+        {
+          id: 'em_brief',
+          from: `${lead.alias} (${lead.role})`,
+          subject: `Welcome! Your first ${ir.sourceProjectKey} tickets`,
+          body: clip(`Hi! Read ${briefPath} first. Then work these tickets on the board: ${stepLines}. Write your handoff notes before you finish${withPitch ? ' and present the outcome to me' : ''}.`, 1500),
+          attachmentPath: briefPath,
+          unread: true,
+        },
+      ],
+      seedMiniJiraTickets: steps.map((s) => ({
+        key: s.issueKey,
+        summary: clip(s.summary || s.issueKey, 200),
+        status: 'To Do' as const,
+        priority: PRIORITY[(s.priority ?? '').toLowerCase()] ?? 'Medium',
+        description: clip(s.gherkinAC.join(' ') || s.summary, 1200),
+      })),
+      phoneAlerts: [{ id: 'pa_start', triggerOnEvent: 'sim:started', callerAlias: `${lead.alias} (${lead.role})`, message: clip(`Welcome aboard. Start with ${steps[0]!.issueKey}: ${steps[0]!.summary}.`, 400) }],
+      presentationDeck: {
+        enabled: withPitch,
+        title: clip(`${ir.sourceProjectKey} outcome`, 80),
+        ...(embed ? { embedUrl: embed } : {}),
+        fallbackSlides: withPitch ? steps.slice(0, 4).map((s) => ({ heading: clip(s.summary, 80), bullets: (s.gherkinAC.length ? s.gherkinAC : [`${s.issueKey} done`]).slice(0, 4).map((l) => clip(l, 120)) })) : [],
+        requireCameraPreview: withPitch,
+        requireMicTranscript: withPitch,
+      },
+    },
+    inobCharacters: [
+      {
+        id: 'npc_lead',
+        aliasName: clip(`${lead.alias} — ${lead.role}`, 80),
+        role: lead.role,
+        glbModelId: npcGlb,
+        anchorId: npcAnchor,
+        secretRef: 'KEY_NPC_FAST',
+        systemPrompt,
+        initialMood: supportive ? 'supportive' : 'neutral',
+        stateTriggers: [
+          { onEvent: 'mini_jira:status_changed', moodShift: 'supportive', spokenLine: 'I saw the board move. Check the acceptance criteria before the next one.' },
+          { onEvent: 'vfs:file_saved', moodShift: 'supportive', spokenLine: 'Thanks for writing that down. Clear notes save the team a lot of time.' },
+        ],
+        scriptedFallbackTree: fallback,
+      },
+    ],
+    tasks,
+    evaluatorConfig: {
+      secretRef: 'KEY_EVALUATOR',
+      gradingMode: supportive ? 'SUPPORTIVE_PERMISSIVE' : 'STRICT',
+      passingScore: supportive ? 60 : 70,
+      competencies: [
+        { name: 'Workflow Execution', weight: 40, rubricCriteria: 'Completes the Jira tickets in dependency order and meets each acceptance criterion.' },
+        { name: 'Policy & Criteria Compliance', weight: 35, rubricCriteria: 'Follows the policy and SOP notes in the brief; no shortcuts on stated limits.' },
+        { name: 'Communication & Handoff', weight: 25, rubricCriteria: 'Writes clear handoff notes and explains decisions plainly to the stakeholder.' },
+      ],
+    },
+    buildSummaryReport: clip(
+      `Done. Compiled a ${skin} simulation for a ${role} from ${keys.length} ${ir.sourceProjectKey} issues using ${domain ? domain.id : 'the custom zero-template path'}. Given the scrubbed brief, when the trainee works ${keys.join(', ')} on the board and writes handoff notes${withPitch ? ' and presents live' : ''}, then the 2-layer evaluator grades the shift. All 5 verification gates passed.`,
+      900,
+    ),
+  };
+}

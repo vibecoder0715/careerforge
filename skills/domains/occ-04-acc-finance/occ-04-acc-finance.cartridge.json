@@ -1,0 +1,183 @@
+{
+  "schemaVersion": "2.0",
+  "id": "tpl-occ-04-acc-finance",
+  "title": "Month-End Ledger Reconciliation & Audit Variance",
+  "targetAudience": "company_onboarding",
+  "domainPack": "occ-04-acc-finance",
+  "sourceJiraProject": "FIN",
+  "sourceIssueKeys": [
+    "FIN-410"
+  ],
+  "world": {
+    "roomGlbId": "finance_office_v1",
+    "activePropIds": [
+      "desk_laptop",
+      "dual_monitor_desk",
+      "office_phone"
+    ],
+    "screenMountPropId": "dual_monitor_desk"
+  },
+  "osProfile": {
+    "skin": "windows",
+    "hostname": "fin-win-02",
+    "enabledApps": [
+      "sheet",
+      "explorer",
+      "mail",
+      "docs",
+      "mini_jira",
+      "phone"
+    ],
+    "vfsFiles": [
+      {
+        "path": "/finance/Q4_Ledger.csv",
+        "mimeType": "text/csv",
+        "content": "InvoiceID,Vendor,LedgerAmt,BankStmtAmt,Variance,Status\nINV-901,[CLIENT_A],12500,12500,0,Matched\nINV-902,[CLIENT_B],18400,14800,3600,Unreconciled",
+        "editable": true
+      },
+      {
+        "path": "/finance/Audit_Memo.md",
+        "mimeType": "text/markdown",
+        "content": "# Month-End Variance Memo\n- Flagged Invoice: \n- Variance Amount: \n- Root Cause & Adjusting Entry: ",
+        "editable": true
+      }
+    ],
+    "seedEmails": [
+      {
+        "id": "em_fin_1",
+        "from": "[PERSON_1] (Financial Controller)",
+        "subject": "Month-End Close: Unreconciled Bank Variance",
+        "body": "Please reconcile /finance/Q4_Ledger.csv in Spreadsheet, document the INV-902 transposition variance in Audit_Memo.md, and move FIN-410 to In Review.",
+        "attachmentPath": "/finance/Q4_Ledger.csv",
+        "unread": true
+      }
+    ],
+    "seedMiniJiraTickets": [
+      {
+        "key": "FIN-410",
+        "summary": "Reconcile INV-902 ($3,600 Transposition Error) & File Audit Memo",
+        "status": "To Do",
+        "priority": "High",
+        "description": "Given Q4_Ledger.csv shows a 3600 variance on INV-902, When accountant corrects/flags the entry and saves Audit_Memo.md, Then move FIN-410 to In Review."
+      }
+    ],
+    "phoneAlerts": [
+      {
+        "id": "pa_fin_1",
+        "triggerOnEvent": "sim:started",
+        "callerAlias": "[PERSON_1] (Financial Controller)",
+        "message": "External auditors need the reconciled Q4 ledger by EOD. Watch for digit transposition on INV-902."
+      }
+    ],
+    "presentationDeck": {
+      "enabled": false,
+      "title": "",
+      "fallbackSlides": [],
+      "requireCameraPreview": false,
+      "requireMicTranscript": false
+    }
+  },
+  "inobCharacters": [
+    {
+      "id": "npc_controller",
+      "aliasName": "[PERSON_1] — Financial Controller",
+      "role": "Finance Manager",
+      "glbModelId": "char_exec_01",
+      "anchorId": "audit_table",
+      "secretRef": "KEY_NPC_FAST",
+      "systemPrompt": "You are [PERSON_1], Financial Controller. Verify whether the trainee caught the 3600 transposition variance (18400 vs 14800) on INV-902 and documented an adjusting journal entry. Max 2 sentences.",
+      "initialMood": "neutral",
+      "stateTriggers": [
+        {
+          "onEvent": "vfs:file_saved",
+          "moodShift": "supportive",
+          "spokenLine": "Thanks—once Audit_Memo.md includes the INV-902 adjusting entry, move FIN-410 to In Review."
+        }
+      ],
+      "scriptedFallbackTree": [
+        {
+          "intentKeyword": "3600",
+          "reply": "Exactly right—18400 vs 14800 is a classic $3,600 transposition error. Log the adjusting entry."
+        },
+        {
+          "intentKeyword": "audit",
+          "reply": "Make sure INV-902 and the variance amount are clearly stated in Audit_Memo.md."
+        }
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "t_fin_1",
+      "title": "Document INV-902 Variance in Audit Memo",
+      "sourceIssueKey": "FIN-410",
+      "dependsOn": [],
+      "parallelSafe": true,
+      "gherkin": {
+        "given": "Q4_Ledger.csv contains a 3600 variance on INV-902",
+        "when": "Accountant saves Audit_Memo.md citing INV-902 and 3600",
+        "then": "Audit trail is complete"
+      },
+      "triggerEvent": "vfs:file_saved",
+      "completionPredicate": {
+        "stateKey": "vfs:/finance/Audit_Memo.md",
+        "operator": "contains",
+        "expectedValue": "INV-902"
+      },
+      "failureBranch": {
+        "condition": "Missing invoice reference",
+        "nextState": "retry_hint"
+      },
+      "successNextState": "next_task",
+      "weight": 55
+    },
+    {
+      "id": "t_fin_2",
+      "title": "Submit Reconciled Close Ticket",
+      "sourceIssueKey": "FIN-410",
+      "dependsOn": [
+        "t_fin_1"
+      ],
+      "parallelSafe": false,
+      "gherkin": {
+        "given": "Audit_Memo.md is saved",
+        "when": "Accountant transitions FIN-410 to In Review",
+        "then": "Controller approves month-end close"
+      },
+      "triggerEvent": "mini_jira:status_changed",
+      "completionPredicate": {
+        "stateKey": "mini_jira:FIN-410.status",
+        "operator": "equals",
+        "expectedValue": "In Review"
+      },
+      "failureBranch": {
+        "condition": "Ticket not transitioned",
+        "nextState": "retry_hint"
+      },
+      "successNextState": "debrief_pass",
+      "weight": 45
+    }
+  ],
+  "evaluatorConfig": {
+    "secretRef": "KEY_EVALUATOR",
+    "passingScore": 80,
+    "competencies": [
+      {
+        "name": "Reconciliation Accuracy",
+        "weight": 45,
+        "rubricCriteria": "Identifies INV-902 $3,600 transposition variance in spreadsheet."
+      },
+      {
+        "name": "Audit Documentation",
+        "weight": 35,
+        "rubricCriteria": "Clear adjusting entry and root cause in Audit_Memo.md."
+      },
+      {
+        "name": "Close Workflow Discipline",
+        "weight": 20,
+        "rubricCriteria": "Timely FIN-410 transition and controller communication."
+      }
+    ]
+  },
+  "buildSummaryReport": "Done. Compiled a Windows accounting simulation with live spreadsheet reconciliation and audit memo workflows. Trainee isolates the $3,600 INV-902 transposition variance and submits FIN-410. All 5 verification gates passed."
+}
