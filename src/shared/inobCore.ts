@@ -280,7 +280,7 @@ export function splitSentences(text: string): string[] {
   return [...c.push(text), ...c.end()];
 }
 
-// ── Plain speech (CareerSim simplifySpokenText, lean subset) ────────────────────────────────────
+// ── Plain speech (CareerSim simplifySpokenText + _refs/chill anti-jargon rules) ───────────────────
 const PLAIN_SPEECH: ReadonlyArray<[RegExp, string]> = [
   [/\bleveraged\b/gi, 'used'], [/\bleverages\b/gi, 'uses'], [/\bleveraging\b/gi, 'using'], [/\bleverage\b/gi, 'use'],
   [/\butilized\b/gi, 'used'], [/\butilizes\b/gi, 'uses'], [/\butilizing\b/gi, 'using'], [/\butilize\b/gi, 'use'],
@@ -294,6 +294,10 @@ const PLAIN_SPEECH: ReadonlyArray<[RegExp, string]> = [
   [/\bendeavou?r\b/gi, 'try'],
   [/\bstreamlined\b/gi, 'simplified'], [/\bstreamlines\b/gi, 'simplifies'], [/\bstreamlining\b/gi, 'simplifying'], [/\bstreamline\b/gi, 'simplify'],
   [/\bcircle back\b/gi, 'follow up'],
+  [/\btouch base\b/gi, 'check in'], [/\blow-hanging fruit\b/gi, 'quick wins'], [/\bdeep dive\b/gi, 'closer look'],
+  [/\bactionable\b/gi, 'practical'], [/\bbandwidth\b/gi, 'time'], [/\bascertain\b/gi, 'find out'],
+  [/\bmitigate\b/gi, 'reduce'], [/\boptimize\b/gi, 'improve'], [/\bparadigm\b/gi, 'model'],
+  [/\bholistic\b/gi, 'complete'], [/\brobust\b/gi, 'solid'], [/\bproactively\b/gi, 'early'],
 ];
 export function simplifySpokenText(text: string): string {
   let out = String(text ?? '')
@@ -358,7 +362,7 @@ export function resolveAction(name: string | undefined, available: readonly stri
 }
 
 export interface Msg { role: 'system' | 'user' | 'assistant'; content: string }
-export const SYSTEM_MAX_CHARS = 6000;
+export const SYSTEM_MAX_CHARS = 9000;
 
 export interface PromptInput {
   name: string;
@@ -375,12 +379,13 @@ export function buildPrompt(input: PromptInput): Msg[] {
     'Valid tags (use ONLY these names, at most one of each):\n' +
     `  [action:<name>] one of: ${INOB_ACTIONS.join(', ')}\n` +
     `  [face:<name>] one of: ${INOB_FACES.join(', ')}\n` +
-    'Reply in at most 2 short sentences. Plain spoken words: no markdown, no emoji, no stage directions. Stay in character. ' +
+    'Reply in 1 to 3 short spoken sentences. Plain everyday spoken words only: no markdown, no bullets, no emoji, no stage directions. ' +
+    'Stay genuinely in character with your role, mood, and boundaries. Never claim to read private desktop files the trainee has not shared or moved on the shared board. ' +
     'Keep placeholders such as [PERSON_1] or [CLIENT_A] exactly as written.';
   let history = input.history.slice(-6);
   const ctx = (input.contextLines ?? []).map((l) => l.trim()).filter(Boolean);
   const build = () =>
-    [`You are ${input.name}.`, input.persona.slice(0, 900), menu, ctx.length ? 'Things you know right now:\n' + ctx.map((l) => `- ${l}`).join('\n') : '']
+    [`You are ${input.name}.`, input.persona.slice(0, 2400), menu, ctx.length ? 'Things you know right now:\n' + ctx.map((l) => `- ${l}`).join('\n') : '']
       .filter(Boolean)
       .join('\n\n');
   while (build().length + history.reduce((n, t) => n + t.user.length + t.assistant.length, 0) > SYSTEM_MAX_CHARS && history.length) history = history.slice(1);
@@ -430,22 +435,4 @@ export function finalizeReply(llmText: string, maxSentences = 3): FinalReply {
   } catch (e) {
     return { action: 'idle', speech: '', display: [], warnings: [`finalize failed: ${String(e)}`] };
   }
-}
-
-// ── Deterministic scripted fallback (inob ai_failed -> scriptedFallbackTree) ─────────────────────
-export interface FallbackCharacter {
-  scriptedFallbackTree: Array<{ intentKeyword: string; reply: string }>;
-  stateTriggers?: Array<{ onEvent: string; moodShift: string; spokenLine: string }>;
-}
-/**
- * Trigger spokenLines are not returned here: InobAdapter already speaks each one once when its
- * event fires. `firedEvents` stays in the signature for existing callers.
- */
-export function scriptedFallbackReply(npc: FallbackCharacter, userText: string, _firedEvents: string[] = [], turnIndex = 0): string {
-  const lower = String(userText ?? '').toLowerCase();
-  const tree = npc.scriptedFallbackTree ?? [];
-  const hit = tree.find((n) => n.intentKeyword && lower.includes(n.intentKeyword.toLowerCase()));
-  if (hit) return hit.reply;
-  if (!tree.length) return 'Let us keep going with the task.';
-  return tree[turnIndex % tree.length]!.reply;
 }

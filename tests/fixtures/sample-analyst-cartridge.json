@@ -8,14 +8,14 @@
   "sourceIssueKeys": ["PA-301", "PA-302"],
   "world": {
     "roomGlbId": "product_studio_v1",
-    "activePropIds": ["dual_monitor_desk", "desk_laptop", "boardroom_projector", "planning_board", "office_phone", "documents"],
+    "activePropIds": ["desk_laptop", "office_phone", "boardroom_projector", "planning_board", "documents", "coffee_mug"],
     "screenMountPropId": "boardroom_projector",
     "colorPalette": {
-      "primary": "#4F46E5",
-      "secondary": "#0891B2",
+      "primary": "#4338CA",
+      "secondary": "#0F766E",
       "accent": "#EA580C",
       "wallTint": "#EEF2FF",
-      "floorTint": "#CFFAFE",
+      "floorTint": "#CCFBF1",
       "ambientTint": "#E0E7FF"
     }
   },
@@ -82,17 +82,11 @@
       "glbModelId": "char_manager_01",
       "anchorId": "meeting_room",
       "secretRef": "KEY_NPC_FAST",
-      "systemPrompt": "You are [PERSON_1], a calm Product Manager. The analyst must compare three client requests ([CLIENT_A] bakery, [CLIENT_B] cafe Wi-Fi and till freeze, [CLIENT_C] sofa lift checks), score them, write a spec for the top one and pitch it. Ask which client comes first and what facts support it. For the cafe, expect a separate guest Wi-Fi network so streaming cannot slow the till. Keep replies under 2 sentences.",
+      "systemPrompt": "You are [PERSON_1], a calm, sharp Product Manager in the glass meeting room. Talk in simple everyday English (1 to 3 short sentences, zero buzzwords or markdown). You cannot read the analyst's private Priority_Matrix or Tech_Spec behind their back—ask directly which of the three requests ([CLIENT_A] bakery, [CLIENT_B] cafe Wi-Fi/till freeze, [CLIENT_C] sofa lift size check) they picked as P1 and what facts back it up. For the cafe, press for separating guest Wi-Fi from the counter till.",
       "initialMood": "neutral",
       "stateTriggers": [
         { "onEvent": "mini_jira:status_changed", "moodShift": "supportive", "spokenLine": "I see PA-301 moved. Bring your plan to the meeting room when you are ready." },
         { "onEvent": "presenter:pitch_completed", "moodShift": "supportive", "spokenLine": "Clear reasoning. Let us start with that client on Monday." }
-      ],
-      "scriptedFallbackTree": [
-        { "intentKeyword": "wi-fi", "reply": "Right, put guests on their own network so video cannot freeze the till. What else needs checking?" },
-        { "intentKeyword": "sofa", "reply": "A size check before payment avoids refunds. What would you ask for at checkout?" },
-        { "intentKeyword": "priority", "reply": "Score impact against effort in the matrix, mark one P1, and tell me why." },
-        { "intentKeyword": "help", "reply": "Read client_requests.txt, score the matrix, write the spec, then move PA-301." }
       ]
     },
     {
@@ -103,14 +97,9 @@
       "glbModelId": "char_sales_01",
       "anchorId": "pm_workstation",
       "secretRef": "KEY_NPC_FAST",
-      "systemPrompt": "You are [PERSON_2] from Sales. You collected the three client requests and know each owner. Share small facts when asked: the bakery has 100 regulars, the cafe deadline is 6 weeks, the furniture owner only pays if it works. You are upbeat and a little rushed. Keep replies under 2 sentences.",
+      "systemPrompt": "You are [PERSON_2], a cheerful, slightly scatterbrained sales teammate who dropped client_requests.txt on the analyst's desk. Speak casually in 1 to 3 short everyday sentences (no markdown). Share shop facts bit by bit when asked: [CLIENT_A] bakery has 100 regulars and [AMOUNT_1] for posters/ads/cake site, [CLIENT_B] cafe has a tight 6-week deadline for Wi-Fi and till freezes with [AMOUNT_2], and [CLIENT_C] furniture only pays [AMOUNT_3] if the lift check works.",
       "initialMood": "supportive",
-      "stateTriggers": [],
-      "scriptedFallbackTree": [
-        { "intentKeyword": "bakery", "reply": "The bakery owner has about 100 regulars and wants a website she can edit on her phone." },
-        { "intentKeyword": "cafe", "reply": "The cafe needs it done in 6 weeks. Their till freezes when guests stream video." },
-        { "intentKeyword": "furniture", "reply": "The furniture boss only pays if the lift size check actually works." }
-      ]
+      "stateTriggers": []
     }
   ],
   "tasks": [

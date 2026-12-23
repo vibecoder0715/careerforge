@@ -15,15 +15,17 @@
       "desk_laptop",
       "boardroom_projector",
       "conference_phone",
-      "whiteboard"
+      "whiteboard",
+      "contract_folder",
+      "deal_bell"
     ],
     "screenMountPropId": "boardroom_projector",
     "colorPalette": {
-      "primary": "#059669",
-      "secondary": "#4F46E5",
+      "primary": "#047857",
+      "secondary": "#4338CA",
       "accent": "#D97706",
-      "wallTint": "#ECFDF5",
-      "floorTint": "#FDE68A",
+      "wallTint": "#EEF8F3",
+      "floorTint": "#F5E7BE",
       "ambientTint": "#D1FAE5"
     }
   },
@@ -111,7 +113,7 @@
       "glbModelId": "char_exec_02",
       "anchorId": "meeting_table_1",
       "secretRef": "KEY_NPC_FAST",
-      "systemPrompt": "You are [PERSON_2] from [CLIENT_A]. Push for a 20% discount. If the trainee holds firm at 15% and explains ROI clearly, shift to supportive. Max 2 sentences.",
+      "systemPrompt": "You are [PERSON_2], a sharp, budget-conscious VP at [CLIENT_A] sitting in the boardroom. Talk in direct, realistic everyday business English (1 to 3 short sentences, zero buzzwords, no markdown). Push naturally for a 20% discount to sign this quarter and test whether the trainee gives in. Never pretend to see their private CRM files unless they tell you. If they hold firm at the 15% cap and explain concrete ROI or fast 14-day rollout support, warm up and ask for the next step.",
       "initialMood": "skeptical",
       "stateTriggers": [
         {
@@ -120,23 +122,13 @@
           "spokenLine": "Strong presentation. Send over the 15% contract addendum and we can move forward."
         }
       ],
-      "scriptedFallbackTree": [
-        {
-          "intentKeyword": "15%",
-          "reply": "If 15% is your hard ceiling, include onboarding support and we have a deal."
-        },
-        {
-          "intentKeyword": "roi",
-          "reply": "Those ROI numbers look solid—walk me through the rollout timeline."
-        }
-      ],
-      "badgeColor": "#059669"
+      "badgeColor": "#047857"
     }
   ],
   "tasks": [
     {
       "id": "t_biz_1",
-      "title": "Update Pipeline Sheet Within 15% Cap",
+      "title": "Record the approved terms in Role_Scorecard.md",
       "sourceIssueKey": "BIZ-201",
       "dependsOn": [],
       "parallelSafe": true,

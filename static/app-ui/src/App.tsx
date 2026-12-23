@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Sidebar, PAGES, safeGet, safeSet, type Page, type Theme } from './components/Sidebar';
 import { Tour, TOUR } from './components/Tour';
-import { call, getContext } from './api';
+import { inForge, call, getContext } from './api';
 import type { FeedEvent, LatestVerification, ScrubView, WorkspaceState } from './types';
 import { IntakeView } from './views/IntakeView';
 import { PrivacyTokenView } from './views/PrivacyTokenView';
@@ -16,6 +16,7 @@ const PLAYED_KEY = 'careerforge_played';
 const STATE_POLL_MS = 8000;
 
 function initialPage(): Page {
+  if (!inForge) return 'stage';
   const h = window.location.hash.slice(1) as Page;
   return PAGES.includes(h) ? h : 'intake';
 }

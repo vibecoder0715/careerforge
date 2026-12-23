@@ -1,6 +1,9 @@
 # CareerForge
 
-### Forge any career simulations, for businesses and companies.
+> For MCP builds, use the requested destination. If missing, ask **“Web app, localhost or Forge inside Jira?”** and wait. Pass `deliveryTarget` to extraction. Load one pack or custom, enhance it with `patchJson`, verify every issue, file and stakeholder, then test and deliver the requested player. Studio builds directly for Forge. See [Agent Workflow & Local Player](#agent-workflow--local-player).
+
+
+### Turn Jira work into playable training in Forge, on localhost or on the web.
 
 > Built for **Atlassian Codegeist 2026 (`Apps for Business Teams`)** · Hosted Atlassian Forge Cloud Simulation Builder, Rovo Architect Agent, Hosted Remote MCP Server (`rovo:mcp`), and Teamwork Graph Integration.
 
@@ -103,19 +106,19 @@ CareerForge turns real company workflows into web-app simulations for **employee
 
 ## 5. Tech Stack & Architecture
 
-* **Atlassian Forge Cloud (`nodejs22.x`):** Serverless backend (11 functions covering `jira:projectPage`, `jira:issuePanel`, and `rovo:mcp` actions) + encrypted Key-Value Storage (`kvs.setSecret`) running natively inside Jira with zero external servers.
-* **Atlassian Hosted Remote MCP (`rovo:mcp`):** OAuth 2.1 remote MCP server at `https://mcp.atlassian.com/forge/3a01916a-9a4e-4d18-9431-8e5bca70c416` exposing **10 typed tools** to external coding agents (Antigravity, Kiro, Claude Code, Cursor).
+* **Atlassian Forge Cloud (`nodejs22.x`):** Serverless backend (15 functions covering `jira:projectPage`, `jira:issuePanel`, and `rovo:mcp` actions) + encrypted Key-Value Storage (`kvs.setSecret`) running natively inside Jira with zero external servers.
+* **Atlassian Hosted Remote MCP (`rovo:mcp`):** OAuth 2.1 remote MCP server at `https://mcp.atlassian.com/forge/3a01916a-9a4e-4d18-9431-8e5bca70c416` exposing **14 typed tools** to external coding agents (Antigravity, Kiro, Claude Code, Cursor).
 * **Atlassian Rovo (`rovo:agent`, `rovo:skill`):** Built-in **CareerForge Sim Architect** agent + 4 Rovo skills (`skill-intake-router`, `skill-os-desktop`, `skill-inob-wiring`, `skill-realistic-3d`) for native simulation generation inside Jira.
 * **Atlassian Teamwork Graph (`read:graph:issue:jira`):** Read-only GraphQL lookup (`jiraWorkItemHierarchy`) enriching Jira blocked-by and linked work items before PII scrubbing.
 * **React, TypeScript & Vite:** High-contrast Studio UI with self-hosted **Source Serif 4**, **Inter**, and **JetBrains Mono** fonts (`OFL-1.1`), strictly compliant with Atlassian CSP.
-* **Three.js & Meshopt-Compressed `.glb` Assets:** 15 workplace/clinical/lab rooms, 6 rigged characters, and live screen textures bundled inside one `<100 MB` Forge static resource.
-* **`inob` Character Wiring:** Connects AI personas, `<think>`-safe action/mood tags, speech queues, and deterministic scripted fallbacks to 3D colleagues.
+* **Three.js & Meshopt-Compressed `.glb` Assets:** 15 architectural workplace/clinical/lab/factory rooms with PBR wall/floor/linen finishes, 18 bespoke custom equipment props under `models/custom/`, 14 character archetypes, and live screen textures bundled inside one `<100 MB` Forge static resource.
+* **`inob` Character Wiring (Live AI Only):** Connects authentic AI personas (`80–2400` char `systemPrompt`, plain everyday spoken English rules, screen-privacy boundaries, `<think>`-safe action/mood tags, speech queues) directly to 3D colleagues with zero scripted fallback dialogue.
 * **Real-Feel Web Desktop OS:** Windows, macOS, and Ubuntu skins sharing one Virtual Filesystem (`VFS`) across Mail, Files, Docs, Sheets, Mini-Jira, Terminal, Phone Alerts, and a Canva / Google Slides / PowerPoint Camera & Mic Presenter.
-* **Deterministic PII Scrubber & 5-Gate Verifier:** Pre-AI typed aliasing, Zod validation, Kahn topological DAG checks, Zero-PII rescan, color-contrast enforcement, and hard secret rejection.
-* **Optional Named-Secret Vault (AI sees variable names only, never raw keys):**
-  * **AI LLMs (`KEY_1` / `KEY_2` / `KEY_NPC_FAST` / `KEY_EVALUATOR` — Gemini or OpenAI + automatic failover):** Live colleague dialogue and Layer-2 rubric grading; degrades cleanly to scripted fallback if unset.
-  * **ElevenLabs (`KEY_TTS_VOICE`):** Optional realistic character voices; falls back to Browser Web Speech + captions.
-  * **Tripo3D v3 / Meshy (`KEY_3D_TRIPO` / `KEY_3D_MESHY`):** Optional on-demand `.glb` prop/character generation beyond the bundled catalog.
+* **Deterministic PII Scrubber, 5-Gate Verifier & Progress-Grepping Evaluator:** Pre-AI typed aliasing, Zod validation, Kahn topological DAG checks, Zero-PII rescan, color-contrast enforcement, hard secret rejection, and `grepProgressContext` feeding VFS seed-vs-edit diffs, sent mail, Jira transitions + comments, terminal commands, phone acks, and per-NPC transcripts into live AI evaluation (`0/100` `zero_activity` gate when idle).
+* **Named-Secret Vault (AI sees variable names only, never raw keys):**
+  * **AI LLMs (`KEY_1` / `KEY_2` / `KEY_NPC_FAST` / `KEY_EVALUATOR` — Gemini or OpenAI + automatic failover):** Power genuine live colleague dialogue and Layer-2 progress-grepping rubric grading (surfaces actionable configuration/retry prompts when unset or unavailable rather than scripted/synthetic results).
+  * **ElevenLabs (`KEY_TTS_VOICE`):** Optional realistic character voices; falls back cleanly to Browser Web Speech + subtitles.
+  * **Tripo3D v3 / Meshy (`KEY_3D_TRIPO` / `KEY_3D_MESHY`):** Optional on-demand `.glb` prop/character generation beyond the bundled and custom catalog.
 
 ---
 
@@ -133,6 +136,8 @@ CareerForge turns real company workflows into web-app simulations for **employee
    * In **Atlassian Administration → Apps → Sites → Connected apps → CareerForge**, toggle CareerForge's MCP tools ON for external clients.
    * Copy the agent configuration snippet and build prompt from **Intake** or **Catalog & Vault**, connect to `https://mcp.atlassian.com/forge/3a01916a-9a4e-4d18-9431-8e5bca70c416`, and complete the Atlassian OAuth sign-in when prompted.
 
+3. Follow [Agent Workflow & Local Player](#agent-workflow--local-player) below for MCP tool order, refinement (`Capture room`), and running the local live-AI player.
+
 ### Option C — Build, Verify & Deploy From Source
 1. Install **Git** and **Node.js** (`^22.23.4` or `^24.22.1`, required by `@forge/cli@16.2.0`).
 2. Create an Atlassian API token at [id.atlassian.com/manage-profile/security/api-tokens](https://id.atlassian.com/manage-profile/security/api-tokens), then log in:
@@ -142,10 +147,66 @@ CareerForge turns real company workflows into web-app simulations for **employee
    ```
 3. Run checks, build, lint, and deploy to Forge production (spell out `--environment` in PowerShell):
    ```powershell
+   npm run gen:contracts
    npm run typecheck
+   npm --prefix static/app-ui run typecheck
    npm test
    npm run build
-   .\scripts\forge.ps1 lint
+   npm run check:bundle
+   .\scripts\forge.ps1 lint --environment production
    .\scripts\forge.ps1 deploy --environment production
    ```
    *(Optional: set encrypted `KEY_1` / `KEY_2` via `.\scripts\forge.ps1 variables set --encrypt KEY_1 --environment production` or `.\scripts\set-forge-variables.ps1 -Environment production` from an untracked local `keypool.env`.)*
+
+---
+
+## 7. Agent Workflow & Local Player
+
+External coding harnesses drive the workflow over Atlassian Hosted Remote MCP while CareerForge supplies the scrubbed Workflow IR, progressive contracts, simulation design rules (`skills/intake-router/references/simulation-design-rules.md`), and 5-gate verification.
+
+### Start with the destination
+Use the destination stated by the user. If missing or ambiguous, ask **“Web app, localhost, or Forge inside Jira?”** and wait before extracting. Never infer `forge` just because the source work lives in Jira.
+
+| Request | `deliveryTarget` | Expected Deliverable |
+| :--- | :--- | :--- |
+| Web app | `web` | Tested Vite/React web build (`static/app-ui/dist`) and exported private cartridge |
+| Localhost | `localhost` | Verified cartridge running on the local live-AI player (`http://127.0.0.1:5194`) |
+| Forge | `forge` | Verified simulation saved in Jira **CareerForge Studio → Simulations** |
+
+### Build flow (MCP tools)
+1. **`extract-jira-context-brief`**: Pass `deliveryTarget` plus `projectKey`/`issueKeys` or `useDemoWorkspace: true` (and optional `supplementalText` SOPs or `resumeDraftId`). Preserve all typed aliases (`[PERSON_1]`, `[CLIENT_A]`, `[HOST_1]`).
+2. **`list-tier1-menu` & `list-secret-var-names`**: Verify role, OS skin, >=3 Gherkin tasks, and >=1 colleague. Reference Vault secrets only by `varName`.
+3. **`fetch-tier2-skill-contract`**: Load only the modules needed (`intake-router,os-<skin>,inob-wiring,realistic-3d,<one occ-* or custom>`) with `draftId`. Use `search-resources` for literal searches across rules, templates, and 3D assets.
+4. **Tailor & verify via `finalize-and-verify`**: Pass `draftId`, `domainPack`, and `patchJson` (preserving template predicates while tailoring every issue, artifact, reviewer, vivid `world.colorPalette`, unique NPC `badgeColor`s, `propLayout`, `80–2400` char personas, and grading rubric). Fix all grouped errors in one pass if `FAILED`.
+5. **Refine visually**: Export verified JSON via `export-cartridge`, inspect the 3D scene via **Capture room**, refine placement/colors with `patchJson` if needed, and re-verify.
+
+### MCP Client Config
+```json
+{
+  "mcpServers": {
+    "careerforge": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "https://mcp.atlassian.com/forge/3a01916a-9a4e-4d18-9431-8e5bca70c416"
+      ]
+    }
+  }
+}
+```
+
+### Live-AI Local Player (`static/app-ui` & `scripts/play-local.ts`)
+Colleague conversations and active shift scoring require a genuine live AI connection (idle shifts cleanly score `0/100` `zero_activity`; missing AI keys surface an explicit connection error with Retry rather than scripted replies).
+
+After building (`npm run build`), let local users choose how live AI is powered:
+- **Server-side environment keys (`local`):** Set `CF_OPENAI_KEY` / `OPENAI_API_KEY` or `CF_GEMINI_KEY` / `GEMINI_API_KEY` in the server shell (never exposed to browser code) and run:
+  ```powershell
+  npm run play -- local
+  ```
+  Open the printed `http://127.0.0.1:5194/?brain=local` URL and load any verified `.json` export via **Open verified cartridge JSON**.
+- **Authenticated Forge OAuth (`forge`):** Connects `scripts/play-local.ts` via `mcp-remote` OAuth to `play-colleague` and `grade-practice` on your Jira installation without storing API keys locally:
+  ```powershell
+  npm run play -- forge
+  ```
+  Open the printed `http://127.0.0.1:5194/?brain=forge` URL. (Only attempts played natively inside Jira can publish debrief scorecards back to Jira issues.)

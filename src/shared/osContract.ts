@@ -68,6 +68,7 @@ export function initialStateMap(c: ContractView): StateMap {
   }
   for (const n of list(c.inobCharacters)) {
     const id = str(n?.id);
+    if (id) out[`inob:${id}.turns`] = 0;
     if (id && typeof n?.initialMood === 'string') out[`inob:${id}.mood`] = n.initialMood;
   }
   return out;
@@ -119,7 +120,7 @@ export function isMutableStateKey(key: string, c: ContractView): StateKeyCheck {
     if (alerts.includes(ack[1]!)) return { ok: true };
     return { ok: false, reason: `Phone alert '${ack[1]}' is not declared`, suggestion: alerts.length ? `phone:${alerts[0]}.acked` : 'Declare the alert in osProfile.phoneAlerts' };
   }
-  const mood = /^inob:(.+)\.mood$/.exec(key);
+  const mood = /^inob:(.+)\.(?:mood|turns)$/.exec(key);
   if (mood) {
     const npcs = declaredNpcIds(c);
     if (npcs.includes(mood[1]!)) return { ok: true };
@@ -128,7 +129,7 @@ export function isMutableStateKey(key: string, c: ContractView): StateKeyCheck {
   return {
     ok: false,
     reason: `'${key}' is not a mutable state key`,
-    suggestion: 'Use vfs:<declared path>, mail:sent_count, mail:replied:<emailId>, mini_jira:<KEY>.status, presenter:completed, phone:<alertId>.acked, inob:<npcId>.mood or terminal:last_exit_code',
+    suggestion: 'Use vfs:<declared path>, mail:sent_count, mail:replied:<emailId>, mini_jira:<KEY>.status, presenter:completed, phone:<alertId>.acked, inob:<npcId>.turns, inob:<npcId>.mood or terminal:last_exit_code',
   };
 }
 

@@ -1,6 +1,6 @@
 {
-  "version": "1.0",
-  "note": "Authoritative CareerForge GLB catalog. Every file is bundled in static/app-ui/public (Meshopt-compressed, from _refs/chill). Props marked standIn reuse the closest realistic bundled model; generate a bespoke GLB with generate-realistic-3d-asset when a key with trait realistic_glb_gen is configured.",
+  "version": "2.0",
+  "note": "Authoritative CareerForge GLB catalog. Every file is bundled in static/app-ui/public (Meshopt-compressed studio/hospital assets + bespoke multi-part PBR props in models/custom). Generate additional custom GLBs with generate-realistic-3d-asset when a key with trait realistic_glb_gen is configured.",
   "shells": {
     "studio": {
       "file": "models/interiors/studio-shell.glb",
@@ -15,8 +15,8 @@
         { "file": "models/interiors/player-workstation.glb", "position": [1.0, 0.035, -3.7], "rotationY": 0, "fit": { "max": 2.05 } },
         { "file": "models/interiors/player-workstation.glb", "position": [3.6, 0.035, -3.7], "rotationY": 0, "fit": { "max": 2.05 } },
         { "file": "models/interiors/player-workstation.glb", "position": [6.2, 0.035, -3.7], "rotationY": 0, "fit": { "max": 2.05 } },
-        { "file": "models/workplace/conference-table-set.glb", "position": [-5.2, 0.035, -3.7], "rotationY": 0, "fit": { "max": 4.25 } },
-        { "file": "models/workplace/conference-table-set.glb", "position": [5.0, 0.035, 3.0], "rotationY": 0, "fit": { "max": 3.45 } },
+        { "file": "models/custom/conference-table-set.glb", "position": [-5.2, 0.035, -3.7], "rotationY": 0, "fit": { "width": 3.4 } },
+        { "file": "models/custom/conference-table-set.glb", "position": [5.0, 0.035, 3.0], "rotationY": 0, "fit": { "width": 3.0 } },
         { "file": "models/optimized/hi3d-2026-12-05-4.glb", "position": [-0.7, 0.035, 1.35], "rotationY": 3.1416, "fit": { "height": 1.15 } },
         { "file": "models/optimized/hi3d-2026-12-05-4.glb", "position": [1.0, 0.035, -2.45], "rotationY": 3.1416, "fit": { "height": 1.15 } },
         { "file": "models/optimized/hi3d-2026-12-05-4.glb", "position": [3.6, 0.035, -2.45], "rotationY": 3.1416, "fit": { "height": 1.15 } },
@@ -47,11 +47,11 @@
       "fixtures": [
         { "file": "models/interiors/reception.glb", "position": [10.5, 0, 5.3], "rotationY": 0 },
         { "file": "models/optimized/hi3d-2026-12-05-4.glb", "position": [10.2, 0, 4.35], "rotationY": 3.1416, "fit": { "height": 1.15 } },
-        { "file": "models/workplace/conference-table-set.glb", "position": [-9.4, 0, -6.75], "rotationY": 1.5708, "fit": { "max": 4.0 } },
+        { "file": "models/custom/conference-table-set.glb", "position": [-9.4, 0, -6.75], "rotationY": 1.5708, "fit": { "width": 3.4 } },
         { "file": "models/interiors/player-workstation.glb", "position": [-5.3, 0, -1.35], "rotationY": 0, "fit": { "max": 2.3 } },
         { "file": "models/optimized/hi3d-2026-12-05-4.glb", "position": [-5.3, 0, 0.1], "rotationY": 3.1416, "fit": { "height": 1.15 } },
         { "file": "models/optimized/hi3d-2026-12-05-1.glb", "position": [-12.1, 0, 2.4], "rotationY": 0, "fit": { "height": 1.2 } },
-        { "file": "models/optimized/hi3d-2026-12-05.glb", "position": [10.6, 0, -7.4], "rotationY": 3.1416, "fit": { "height": 1.2 } },
+        { "file": "models/custom/architectural-desk.glb", "position": [10.6, 0, -7.4], "rotationY": 3.1416, "fit": { "width": 1.85 } },
         { "file": "models/interiors/planning-board.glb", "position": [1.0, 0, -9.65], "rotationY": 0 },
         { "file": "models/interiors/printer.glb", "position": [5.6, 0, -9.4], "rotationY": 0 },
         { "file": "models/interiors/cabinet.glb", "position": [-3.1, 0, -9.65], "rotationY": 0 },
@@ -74,7 +74,7 @@
       "label": "Corporate boardroom (glass meeting room, sales floor)",
       "shell": "sales",
       "lighting": "office",
-      "spawn": [-6.9, -6.75], "spawnYaw": 1.5708,
+      "spawn": [-7.25, -6.75], "spawnYaw": 1.5708,
       "anchors": {
         "presenter_podium": { "position": [-12.3, -5.1] },
         "wall_screen": { "position": [-12.9, -8.4] },
@@ -84,8 +84,8 @@
       },
       "slots": {
         "wall": [ { "position": [-13.72, 1.92, -6.75], "rotationY": 1.5708 }, { "position": [1.0, 1.9, -9.5], "rotationY": 0 } ],
-        "table": [ { "position": [-8.7, 0, -6.6] }, { "position": [-10.1, 0, -7.0] }, { "position": [-9.4, 0, -6.2] }, { "position": [-4.6, 0, -1.2] } ],
-        "floor": [ { "position": [-7.2, 0, -9.1], "rotationY": 0 }, { "position": [-12.8, 0, -4.4], "rotationY": 1.5708 } ]
+        "table": [ { "position": [-8.92, 0, -6.75], "rotationY": 1.5708 }, { "position": [-9.65, 0, -6.35], "rotationY": 1.5708 }, { "position": [-9.65, 0, -7.15], "rotationY": 1.5708 }, { "position": [-4.62, 0, -1.22] } ],
+        "floor": [ { "position": [-7.2, 0, -9.1], "rotationY": 0 }, { "position": [-12.6, 0, -4.4], "rotationY": 1.5708 } ]
       }
     },
     "sales_floor_v1": {
@@ -102,8 +102,8 @@
       },
       "slots": {
         "wall": [ { "position": [-13.72, 1.92, -6.75], "rotationY": 1.5708 } ],
-        "table": [ { "position": [-4.6, 0, -1.2] }, { "position": [-6.0, 0, -1.1] }, { "position": [-8.7, 0, -6.6] }, { "position": [-10.1, 0, -6.9] } ],
-        "floor": [ { "position": [-2.6, 0, -2.6], "rotationY": 0 }, { "position": [8.4, 0, 6.6], "rotationY": 0 } ]
+        "table": [ { "position": [-4.62, 0, -1.22] }, { "position": [-5.82, 0, -1.16] }, { "position": [-9.05, 0, -6.62] }, { "position": [-9.85, 0, -6.88] } ],
+        "floor": [ { "position": [-2.75, 0, -2.2], "rotationY": 0 }, { "position": [7.8, 0, 6.2], "rotationY": -0.45 } ]
       }
     },
     "retail_counter_booth_v1": {
@@ -118,8 +118,8 @@
         "seating_area": { "position": [12.4, 8.6] }
       },
       "slots": {
-        "wall": [ { "position": [10.5, 2.2, 3.2], "rotationY": 0 } ],
-        "table": [ { "position": [10.0, 0, 5.3] }, { "position": [11.2, 0, 5.3] }, { "position": [9.2, 0, 5.3] } ],
+        "wall": [ { "position": [10.5, 2.2, 3.45], "rotationY": 0 } ],
+        "table": [ { "position": [10.0, 0, 5.25] }, { "position": [11.2, 0, 5.25] }, { "position": [9.2, 0, 5.25] } ],
         "floor": [ { "position": [7.4, 0, 6.4], "rotationY": 0 }, { "position": [8.2, 0, 3.8], "rotationY": 3.1416 } ]
       }
     },
@@ -136,7 +136,7 @@
       },
       "slots": {
         "wall": [ { "position": [-5.2, 2.02, -6.52], "rotationY": 0 } ],
-        "table": [ { "position": [-0.25, 0, 0.1] }, { "position": [-1.3, 0, 0.1] }, { "position": [5.0, 0, 3.0] }, { "position": [-5.2, 0, -3.7] } ],
+        "table": [ { "position": [-0.02, 0, 0.12] }, { "position": [-1.18, 0, 0.12] }, { "position": [4.95, 0, 3.0] }, { "position": [-5.2, 0, -3.7] } ],
         "floor": [ { "position": [-3.0, 0, 5.6], "rotationY": 3.1416 }, { "position": [2.4, 0, 5.8], "rotationY": 3.1416 } ]
       }
     },
@@ -153,8 +153,8 @@
       },
       "slots": {
         "wall": [ { "position": [-5.2, 2.02, -6.52], "rotationY": 0 } ],
-        "table": [ { "position": [-4.4, 0, -3.5] }, { "position": [-6.0, 0, -3.9] }, { "position": [-5.2, 0, -3.3] } ],
-        "floor": [ { "position": [-8.4, 0, -6.0], "rotationY": 0.6 }, { "position": [-2.4, 0, -2.4], "rotationY": -1.5708 } ]
+        "table": [ { "position": [-4.5, 0, -3.55] }, { "position": [-5.9, 0, -3.85] }, { "position": [-5.2, 0, -3.45] } ],
+        "floor": [ { "position": [-8.4, 0, -5.8], "rotationY": 0.6 }, { "position": [-2.5, 0, -2.5], "rotationY": -1.5708 } ]
       }
     },
     "customer_war_room_v1": {
@@ -170,7 +170,7 @@
       },
       "slots": {
         "wall": [ { "position": [5.0, 1.9, 6.55], "rotationY": 3.1416 } ],
-        "table": [ { "position": [4.4, 0, 3.0] }, { "position": [5.6, 0, 3.0] }, { "position": [-0.25, 0, 0.1] } ],
+        "table": [ { "position": [4.45, 0, 3.0] }, { "position": [5.55, 0, 3.0] }, { "position": [-0.02, 0, 0.12] } ],
         "floor": [ { "position": [2.4, 0, 5.8], "rotationY": 3.1416 }, { "position": [8.0, 0, 1.0], "rotationY": -1.5708 } ]
       }
     },
@@ -186,8 +186,8 @@
       },
       "slots": {
         "wall": [ { "position": [3.6, 1.9, -6.5], "rotationY": 0 } ],
-        "table": [ { "position": [3.9, 0, -3.6] }, { "position": [3.2, 0, -3.6] }, { "position": [5.0, 0, 3.0] } ],
-        "floor": [ { "position": [8.0, 0, -2.2], "rotationY": -1.5708 } ]
+        "table": [ { "position": [4.16, 0, -3.65] }, { "position": [5.0, 0, 3.0] }, { "position": [3.12, 0, -3.65] } ],
+        "floor": [ { "position": [7.9, 0, -2.2], "rotationY": -1.5708 } ]
       }
     },
     "counseling_room_v1": {
@@ -203,7 +203,7 @@
       },
       "slots": {
         "wall": [ { "position": [-5.8, 1.9, 6.55], "rotationY": 3.1416 } ],
-        "table": [ { "position": [-5.8, 0, 2.1] }, { "position": [-0.25, 0, 0.1] } ],
+        "table": [ { "position": [-5.8, 0, 2.1] }, { "position": [-0.02, 0, 0.12] } ],
         "floor": [ { "position": [-8.2, 0, 3.0], "rotationY": 1.5708 } ]
       }
     },
@@ -213,11 +213,11 @@
       "lighting": "soc",
       "spawn": [0, 2.6], "spawnYaw": 0,
       "fixtures": [
-        { "file": "models/optimized/hi3d-2026-12-05.glb", "position": [-1.6, 0, -0.6], "rotationY": 0, "fit": { "height": 1.2 } },
+        { "file": "models/custom/architectural-desk.glb", "position": [-1.6, 0, -0.6], "rotationY": 0, "fit": { "width": 1.85 } },
         { "file": "models/optimized/hi3d-2026-12-05-1.glb", "position": [3.6, 0, 0.8], "rotationY": 0, "fit": { "height": 1.2 } },
-        { "file": "models/hospital/steel-cabinet.glb", "position": [-4.9, 0, -2.4], "rotationY": 1.5708, "fit": { "height": 2.0 }, "standIn": "server rack" },
-        { "file": "models/hospital/steel-cabinet.glb", "position": [-4.9, 0, -1.1], "rotationY": 1.5708, "fit": { "height": 2.0 }, "standIn": "server rack" },
-        { "file": "models/hospital/steel-cabinet.glb", "position": [-4.9, 0, 0.2], "rotationY": 1.5708, "fit": { "height": 2.0 }, "standIn": "server rack" },
+        { "file": "models/custom/server-rack-led.glb", "position": [-4.9, 0, -2.4], "rotationY": 1.5708, "fit": { "height": 2.0 } },
+        { "file": "models/custom/server-rack-led.glb", "position": [-4.9, 0, -1.1], "rotationY": 1.5708, "fit": { "height": 2.0 } },
+        { "file": "models/custom/server-rack-led.glb", "position": [-4.9, 0, 0.2], "rotationY": 1.5708, "fit": { "height": 2.0 } },
         { "file": "models/interiors/plant-fine.glb", "position": [4.9, 0, 3.9], "rotationY": 0 },
         { "file": "models/interiors/water-cooler.glb", "position": [4.9, 0, -3.9], "rotationY": -1.5708 }
       ],
@@ -229,8 +229,8 @@
       },
       "slots": {
         "wall": [ { "position": [0.0, 1.9, -4.42], "rotationY": 0 }, { "position": [5.42, 1.8, -1.0], "rotationY": -1.5708 } ],
-        "table": [ { "position": [-1.2, 0, -0.75] }, { "position": [-2.0, 0, -0.75] }, { "position": [-0.6, 0, -0.75] } ],
-        "floor": [ { "position": [-4.9, 0, 1.6], "rotationY": 1.5708 }, { "position": [4.6, 0, -2.4], "rotationY": -1.5708 } ]
+        "table": [ { "position": [-1.4, 0, -0.75] }, { "position": [-2.15, 0, -0.75] }, { "position": [-0.85, 0, -0.75] } ],
+        "floor": [ { "position": [-4.85, 0, 1.65], "rotationY": 1.5708 }, { "position": [4.6, 0, -2.4], "rotationY": -1.5708 } ]
       }
     },
     "engineering_lab_bay_v1": {
@@ -239,12 +239,11 @@
       "lighting": "lab",
       "spawn": [0, 2.8], "spawnYaw": 0,
       "fixtures": [
-        { "file": "models/optimized/hi3d-2026-12-05.glb", "position": [-2.8, 0, -2.6], "rotationY": 0, "fit": { "height": 1.2 } },
-        { "file": "models/hospital/back-table.glb", "position": [2.0, 0, -2.9], "rotationY": 0, "fit": { "height": 0.98 }, "standIn": "test bench" },
-        { "file": "models/hospital/back-table.glb", "position": [2.0, 0, -0.6], "rotationY": 0, "fit": { "height": 0.98 }, "standIn": "assembly bench" },
-        { "file": "models/hospital/steel-cabinet.glb", "position": [5.0, 0, -3.6], "rotationY": -1.5708, "fit": { "height": 1.94 }, "standIn": "instrument rack" },
-        { "file": "models/hospital/steel-cabinet.glb", "position": [5.0, 0, -2.3], "rotationY": -1.5708, "fit": { "height": 1.94 }, "standIn": "component storage" },
-        { "file": "models/optimized/hi3d-2026-12-05-4.glb", "position": [-2.8, 0, -1.6], "rotationY": 3.1416, "fit": { "height": 1.15 } },
+        { "file": "models/custom/architectural-desk.glb", "position": [-2.8, 0, -2.6], "rotationY": 0, "fit": { "width": 1.85 } },
+        { "file": "models/hospital/back-table.glb", "position": [2.0, 0, -2.9], "rotationY": 0, "fit": { "height": 0.98 } },
+        { "file": "models/hospital/back-table.glb", "position": [2.0, 0, -0.6], "rotationY": 0, "fit": { "height": 0.98 } },
+        { "file": "models/hospital/steel-cabinet.glb", "position": [5.0, 0, -3.6], "rotationY": -1.5708, "fit": { "height": 1.94 } },
+        { "file": "models/hospital/steel-cabinet.glb", "position": [5.0, 0, -2.3], "rotationY": -1.5708, "fit": { "height": 1.94 } },
         { "file": "models/interiors/plant-broad.glb", "position": [-4.9, 0, 3.8], "rotationY": 0 }
       ],
       "anchors": {
@@ -255,8 +254,8 @@
       },
       "slots": {
         "wall": [ { "position": [-2.8, 1.95, -4.42], "rotationY": 0 } ],
-        "table": [ { "position": [1.6, 0, -2.9] }, { "position": [2.4, 0, -2.9] }, { "position": [1.6, 0, -0.6] }, { "position": [2.4, 0, -0.6] }, { "position": [-2.6, 0, -2.75] } ],
-        "floor": [ { "position": [-4.9, 0, -0.5], "rotationY": 1.5708 }, { "position": [4.9, 0, 1.6], "rotationY": -1.5708 } ]
+        "table": [ { "position": [-2.75, 0, -2.75] }, { "position": [1.65, 0, -2.9] }, { "position": [2.35, 0, -2.9] }, { "position": [1.65, 0, -0.6] }, { "position": [-2.05, 0, -2.75] }, { "position": [2.35, 0, -0.6] } ],
+        "floor": [ { "position": [-4.8, 0, -0.5], "rotationY": 1.5708 }, { "position": [4.8, 0, 1.6], "rotationY": -1.5708 } ]
       }
     },
     "wet_research_lab_v1": {
@@ -265,11 +264,11 @@
       "lighting": "lab",
       "spawn": [0, 2.9], "spawnYaw": 0,
       "fixtures": [
-        { "file": "models/hospital/back-table.glb", "position": [-2.2, 0, -1.0], "rotationY": 0, "fit": { "height": 0.98 }, "standIn": "PCR bench" },
-        { "file": "models/hospital/back-table.glb", "position": [2.2, 0, -1.0], "rotationY": 0, "fit": { "height": 0.98 }, "standIn": "centrifuge bench" },
-        { "file": "models/hospital/scrub-sink.glb", "position": [4.4, 0, -4.1], "rotationY": 0, "fit": { "height": 1.95 }, "standIn": "lab sink" },
-        { "file": "models/hospital/steel-cabinet.glb", "position": [-5.0, 0, 1.5], "rotationY": 1.5708, "fit": { "height": 1.94 }, "standIn": "reagent storage" },
-        { "file": "models/optimized/hi3d-2026-12-05.glb", "position": [3.6, 0, 3.4], "rotationY": 3.1416, "fit": { "height": 1.2 }, "standIn": "LIMS desk" },
+        { "file": "models/hospital/back-table.glb", "position": [-2.2, 0, -1.0], "rotationY": 0, "fit": { "height": 0.98 } },
+        { "file": "models/hospital/back-table.glb", "position": [2.2, 0, -1.0], "rotationY": 0, "fit": { "height": 0.98 } },
+        { "file": "models/hospital/scrub-sink.glb", "position": [4.4, 0, -4.1], "rotationY": 0, "fit": { "height": 1.95 } },
+        { "file": "models/hospital/steel-cabinet.glb", "position": [-5.0, 0, 1.5], "rotationY": 1.5708, "fit": { "height": 1.94 } },
+        { "file": "models/custom/architectural-desk.glb", "position": [3.6, 0, 3.4], "rotationY": 3.1416, "fit": { "width": 1.85 } },
         { "file": "models/hospital/sanitizer.glb", "position": [-5.1, 0, 3.6], "rotationY": 1.5708, "fit": { "height": 1.36 } },
         { "file": "models/hospital/waste-bin.glb", "position": [0.8, 0, -4.1], "rotationY": 0, "fit": { "height": 0.58 } }
       ],
@@ -281,8 +280,8 @@
       },
       "slots": {
         "wall": [ { "position": [0.0, 1.9, -4.42], "rotationY": 0 } ],
-        "table": [ { "position": [-2.6, 0, -1.0] }, { "position": [-1.8, 0, -1.0] }, { "position": [1.8, 0, -1.0] }, { "position": [2.6, 0, -1.0] }, { "position": [3.6, 0, 3.6] } ],
-        "floor": [ { "position": [-3.4, 0, -4.0], "rotationY": 0 }, { "position": [-1.6, 0, -4.0], "rotationY": 0 } ]
+        "table": [ { "position": [-2.55, 0, -1.0] }, { "position": [-1.85, 0, -1.0] }, { "position": [1.85, 0, -1.0] }, { "position": [2.55, 0, -1.0] }, { "position": [3.5, 0, 3.55], "rotationY": 3.1416 } ],
+        "floor": [ { "position": [-3.5, 0, -3.95], "rotationY": 0 }, { "position": [-1.6, 0, -3.95], "rotationY": 0 } ]
       }
     },
     "factory_floor_warehouse_v1": {
@@ -291,13 +290,13 @@
       "lighting": "industrial",
       "spawn": [0, 4.2], "spawnYaw": 0,
       "fixtures": [
-        { "file": "models/hospital/steel-cabinet.glb", "position": [-7.4, 0, -4.5], "rotationY": 1.5708, "fit": { "height": 2.2 }, "standIn": "pallet rack" },
-        { "file": "models/hospital/steel-cabinet.glb", "position": [-7.4, 0, -3.2], "rotationY": 1.5708, "fit": { "height": 2.2 }, "standIn": "pallet rack" },
-        { "file": "models/hospital/steel-cabinet.glb", "position": [-7.4, 0, -1.9], "rotationY": 1.5708, "fit": { "height": 2.2 }, "standIn": "pallet rack" },
-        { "file": "models/hospital/back-table.glb", "position": [0.0, 0, -1.8], "rotationY": 0, "fit": { "height": 0.98 }, "standIn": "QA station" },
-        { "file": "models/hospital/gurney.glb", "position": [3.6, 0, -3.4], "rotationY": 1.5708, "fit": { "height": 0.96 }, "standIn": "assembly line cart" },
-        { "file": "models/optimized/hi3d-2026-12-05.glb", "position": [5.6, 0, 3.6], "rotationY": 3.1416, "fit": { "height": 1.2 }, "standIn": "supervisor kiosk" },
-        { "file": "models/interiors/water-cooler.glb", "position": [7.5, 0, -5.4], "rotationY": -1.5708 }
+        { "file": "models/custom/pallet-rack.glb", "position": [-7.35, 0, -4.4], "rotationY": 1.5708, "fit": { "height": 2.2 } },
+        { "file": "models/custom/pallet-rack.glb", "position": [-7.35, 0, -2.3], "rotationY": 1.5708, "fit": { "height": 2.2 } },
+        { "file": "models/custom/pallet-rack.glb", "position": [-7.35, 0, -0.2], "rotationY": 1.5708, "fit": { "height": 2.2 } },
+        { "file": "models/hospital/back-table.glb", "position": [0.0, 0, -1.8], "rotationY": 0, "fit": { "height": 0.98 } },
+        { "file": "models/custom/conveyor-belt-bay.glb", "position": [3.6, 0, -3.4], "rotationY": 1.5708, "fit": { "height": 0.98 } },
+        { "file": "models/custom/architectural-desk.glb", "position": [5.6, 0, 3.6], "rotationY": 3.1416, "fit": { "width": 1.85 } },
+        { "file": "models/interiors/water-cooler.glb", "position": [7.4, 0, -5.3], "rotationY": -1.5708 }
       ],
       "anchors": {
         "qa_station": { "position": [0.0, -0.6] },
@@ -307,8 +306,8 @@
       },
       "slots": {
         "wall": [ { "position": [0.0, 2.4, -5.92], "rotationY": 0 } ],
-        "table": [ { "position": [-0.4, 0, -1.8] }, { "position": [0.4, 0, -1.8] }, { "position": [5.6, 0, 3.8] } ],
-        "floor": [ { "position": [3.6, 0, -5.2], "rotationY": 0 }, { "position": [-3.2, 0, -5.2], "rotationY": 0 }, { "position": [-6.0, 0, 4.8], "rotationY": 3.1416 }, { "position": [6.8, 0, -1.0], "rotationY": -1.5708 } ]
+        "table": [ { "position": [-0.35, 0, -1.8] }, { "position": [5.6, 0, 3.55], "rotationY": 3.1416 }, { "position": [0.35, 0, -1.8] } ],
+        "floor": [ { "position": [3.6, 0, -5.0], "rotationY": 0 }, { "position": [-3.2, 0, -4.9], "rotationY": 0 }, { "position": [-5.6, 0, 4.7], "rotationY": 3.1416 }, { "position": [6.8, 0, -1.0], "rotationY": -1.5708 } ]
       }
     },
     "hospital_ward_bay_v1": {
@@ -335,7 +334,7 @@
       },
       "slots": {
         "wall": [ { "position": [-3.2, 1.55, -4.95], "rotationY": 0 } ],
-        "table": [ { "position": [1.9, 0, 3.4] }, { "position": [3.1, 0, 3.4] }, { "position": [2.6, 0, 3.4] } ],
+        "table": [ { "position": [1.95, 0, 3.55] }, { "position": [3.15, 0, 3.55] }, { "position": [2.55, 0, 3.22] } ],
         "floor": [ { "position": [-2.1, 0, -3.6], "rotationY": 0 }, { "position": [1.4, 0, -3.7], "rotationY": 0 }, { "position": [4.2, 0, -2.6], "rotationY": -1.5708 } ]
       }
     },
@@ -344,9 +343,15 @@
       "procedural": { "width": 9, "depth": 8, "height": 3.05, "floor": "textures/marble_01_diff.jpg", "floorRepeat": [4, 4], "floorTint": "#BAE6FD", "wallColor": "#E0F2FE", "ceilingColor": "#DBEAFE", "panelColor": "#CCFBF1" },
       "lighting": "clinical",
       "spawn": [0.4, 2.6], "spawnYaw": 0,
+      "anchors": {
+        "doctor_desk": { "position": [1.4, -1.6] },
+        "exam_bed": { "position": [-1.0, -1.2] },
+        "wall_monitor": { "position": [-2.6, 0.4] },
+        "doorway": { "position": [-3.0, 3.0] }
+      },
       "fixtures": [
-        { "file": "models/hospital/hospital-bed-empty.glb", "position": [-2.4, 0, -1.9], "rotationY": 0, "fit": { "height": 1.07 }, "standIn": "exam bed" },
-        { "file": "models/optimized/hi3d-2026-12-05.glb", "position": [2.3, 0, -2.9], "rotationY": 0, "fit": { "height": 1.2 }, "standIn": "EHR desk" },
+        { "file": "models/hospital/hospital-bed-empty.glb", "position": [-2.4, 0, -1.9], "rotationY": 0, "fit": { "height": 1.07 } },
+        { "file": "models/custom/architectural-desk.glb", "position": [2.3, 0, -2.9], "rotationY": 0, "fit": { "width": 1.85 } },
         { "file": "models/hospital/med-cabinet.glb", "position": [4.1, 0, 0.6], "rotationY": -1.5708, "fit": { "height": 1.94 } },
         { "file": "models/hospital/xray-viewer.glb", "position": [-4.45, 1.4, 0.6], "rotationY": 1.5708, "fit": { "width": 1.24 }, "collide": false },
         { "file": "models/hospital/visitor-chair.glb", "position": [-0.6, 0, 1.4], "rotationY": 0, "fit": { "height": 0.88 } },
@@ -355,15 +360,9 @@
         { "file": "models/hospital/wall-clock.glb", "position": [0.0, 2.28, -3.95], "rotationY": 0, "fit": { "width": 0.34 }, "collide": false },
         { "file": "models/hospital/plant.glb", "position": [4.0, 0, 3.4], "rotationY": 0, "fit": { "height": 1.32 } }
       ],
-      "anchors": {
-        "doctor_desk": { "position": [1.4, -1.6] },
-        "exam_bed": { "position": [-1.0, -1.2] },
-        "wall_monitor": { "position": [-2.6, 0.4] },
-        "doorway": { "position": [-3.0, 3.0] }
-      },
       "slots": {
         "wall": [ { "position": [-2.4, 1.6, -3.95], "rotationY": 0 }, { "position": [4.45, 1.6, -1.6], "rotationY": -1.5708 } ],
-        "table": [ { "position": [2.0, 0, -2.75] }, { "position": [-1.1, 0, -2.9] }, { "position": [2.8, 0, -2.75] } ],
+        "table": [ { "position": [1.95, 0, -2.95] }, { "position": [2.75, 0, -2.95] }, { "position": [-1.1, 0, -2.9] } ],
         "floor": [ { "position": [-0.6, 0, -3.3], "rotationY": 0 }, { "position": [3.4, 0, -1.4], "rotationY": -1.5708 } ]
       }
     },
@@ -392,7 +391,7 @@
     }
   },
   "props": {
-    "desk_laptop": { "label": "Work laptop", "file": "models/interiors/laptop.glb", "placement": "table", "screen": { "laptopLid": true, "width": 0.42, "height": 0.25 } },
+    "desk_laptop": { "label": "Work laptop", "file": "models/custom/work-laptop.glb", "placement": "table", "screen": { "laptopLid": true, "width": 0.40, "height": 0.24, "offset": [0, 0.1536, -0.1371] } },
     "dual_monitor_desk": { "label": "Dual-monitor workstation", "file": "models/interiors/monitor.glb", "placement": "table", "fit": { "height": 0.6 }, "screen": { "fromBounds": true, "widthPct": 0.9, "heightPct": 0.52, "centerYPct": 0.7 } },
     "office_phone": { "label": "Desk telephone", "file": "models/interiors/telephone.glb", "placement": "table" },
     "conference_phone": { "label": "Conference phone", "file": "models/interiors/telephone.glb", "placement": "table" },
@@ -404,30 +403,30 @@
     "vitals_wall_monitor": { "label": "Wall-mounted vitals monitor", "file": "models/interiors/monitor.glb", "placement": "wall", "fit": { "height": 0.62 }, "wallOffsetY": -0.32, "screen": { "fromBounds": true, "widthPct": 0.9, "heightPct": 0.52, "centerYPct": 0.7 } },
     "whiteboard": { "label": "Planning whiteboard", "file": "models/interiors/planning-board.glb", "placement": "floor", "fit": { "width": 2.4 } },
     "planning_board": { "label": "Planning board", "file": "models/interiors/planning-board.glb", "placement": "floor", "fit": { "width": 2.4 } },
-    "server_rack_led": { "label": "Server rack", "file": "models/hospital/steel-cabinet.glb", "placement": "floor", "fit": { "height": 2.0 }, "standIn": true },
-    "oscilloscope_prop": { "label": "Oscilloscope", "file": "models/interiors/monitor.glb", "placement": "table", "fit": { "height": 0.42 }, "standIn": true, "screen": { "fromBounds": true, "widthPct": 0.9, "heightPct": 0.52, "centerYPct": 0.7 } },
-    "digital_multimeter": { "label": "Digital multimeter", "file": "models/interiors/smartphone.glb", "placement": "table", "fit": { "max": 0.2 }, "standIn": true },
-    "pcb_prototype_rig": { "label": "PCB prototype rig", "file": "models/interiors/hdmi-hub.glb", "placement": "table", "fit": { "max": 0.34 }, "standIn": true },
-    "caliper_set": { "label": "Caliper set", "file": "models/interiors/pen.glb", "placement": "table", "fit": { "max": 0.18 }, "standIn": true },
-    "stethoscope_prop": { "label": "Exam instrument tray", "file": "models/hospital/instrument-tray.glb", "placement": "floor", "fit": { "height": 1.03 }, "standIn": true },
+    "server_rack_led": { "label": "42U server rack", "file": "models/custom/server-rack-led.glb", "placement": "floor", "fit": { "height": 2.0 } },
+    "oscilloscope_prop": { "label": "Digital bench oscilloscope", "file": "models/custom/oscilloscope.glb", "placement": "table", "fit": { "scale": 1.2 }, "screen": { "width": 0.28, "height": 0.17, "offset": [-0.078, 0.15, 0.116] } },
+    "digital_multimeter": { "label": "Digital multimeter", "file": "models/custom/digital-multimeter.glb", "placement": "table", "fit": { "height": 0.18 } },
+    "pcb_prototype_rig": { "label": "PCB prototype rig", "file": "models/custom/pcb-prototype-rig.glb", "placement": "table", "fit": { "max": 0.34 } },
+    "caliper_set": { "label": "Digital caliper set", "file": "models/custom/caliper-set.glb", "placement": "table", "fit": { "max": 0.28 } },
+    "stethoscope_prop": { "label": "Exam instrument tray", "file": "models/hospital/instrument-tray.glb", "placement": "floor", "fit": { "height": 1.03 } },
     "bedside_vitals_monitor": { "label": "Bedside vitals monitor", "file": "models/hospital/bedside-monitor.glb", "placement": "floor", "fit": { "height": 1.61 }, "screen": { "fromBounds": true, "widthPct": 0.8, "heightPct": 0.22, "centerYPct": 0.86 } },
-    "medication_cart_prop": { "label": "Medication cart", "file": "models/hospital/instrument-tray.glb", "placement": "floor", "fit": { "height": 1.03 }, "standIn": true },
+    "medication_cart_prop": { "label": "Medication cart", "file": "models/custom/med-cart.glb", "placement": "floor", "fit": { "height": 1.02 } },
     "iv_infusion_pump": { "label": "IV infusion stand", "file": "models/hospital/iv-stand.glb", "placement": "floor", "fit": { "height": 1.95 } },
     "nurse_workstation_pc": { "label": "Nurse workstation PC", "file": "models/interiors/monitor.glb", "placement": "table", "fit": { "height": 0.55 }, "screen": { "fromBounds": true, "widthPct": 0.9, "heightPct": 0.52, "centerYPct": 0.7 } },
-    "chemical_fume_hood": { "label": "Chemical fume hood", "file": "models/hospital/med-cabinet.glb", "placement": "floor", "fit": { "height": 2.0 }, "standIn": true },
-    "biosafety_cabinet": { "label": "Biosafety cabinet", "file": "models/hospital/med-cabinet.glb", "placement": "floor", "fit": { "height": 1.9 }, "standIn": true },
-    "micro_centrifuge": { "label": "Micro centrifuge", "file": "models/interiors/espresso.glb", "placement": "table", "fit": { "height": 0.32 }, "standIn": true },
-    "pcr_thermocycler": { "label": "PCR thermocycler", "file": "models/interiors/printer.glb", "placement": "table", "fit": { "max": 0.46 }, "standIn": true },
-    "uv_vis_spectrophotometer": { "label": "UV-Vis spectrophotometer", "file": "models/hospital/suction-unit.glb", "placement": "table", "fit": { "height": 0.5 }, "standIn": true },
-    "micropipette_rack": { "label": "Micropipette rack", "file": "models/or/syringe.glb", "placement": "table", "fit": { "max": 0.24 }, "standIn": true },
-    "cnc_machine_prop": { "label": "CNC machine", "file": "models/hospital/anesthesia-machine.glb", "placement": "floor", "fit": { "height": 1.9 }, "standIn": true },
-    "tensile_tester_prop": { "label": "Tensile tester", "file": "models/hospital/gown-rack.glb", "placement": "floor", "fit": { "height": 1.9 }, "standIn": true },
-    "conveyor_belt_bay": { "label": "Conveyor cart", "file": "models/hospital/gurney.glb", "placement": "floor", "fit": { "height": 0.96 }, "standIn": true },
-    "pallet_rack_bay": { "label": "Pallet rack", "file": "models/hospital/steel-cabinet.glb", "placement": "floor", "fit": { "height": 2.2 }, "standIn": true },
-    "wms_barcode_scanner": { "label": "WMS barcode scanner", "file": "models/interiors/smartphone.glb", "placement": "table", "fit": { "max": 0.2 }, "standIn": true },
+    "chemical_fume_hood": { "label": "Chemical fume hood", "file": "models/custom/chemical-fume-hood.glb", "placement": "floor", "fit": { "height": 2.15 } },
+    "biosafety_cabinet": { "label": "Biosafety cabinet", "file": "models/custom/biosafety-cabinet.glb", "placement": "floor", "fit": { "height": 2.05 } },
+    "micro_centrifuge": { "label": "Micro centrifuge", "file": "models/custom/micro-centrifuge.glb", "placement": "table", "fit": { "height": 0.24 } },
+    "pcr_thermocycler": { "label": "PCR thermocycler", "file": "models/custom/pcr-thermocycler.glb", "placement": "table", "fit": { "height": 0.26 } },
+    "uv_vis_spectrophotometer": { "label": "UV-Vis spectrophotometer", "file": "models/custom/uv-vis-spec.glb", "placement": "table", "fit": { "max": 0.38 } },
+    "micropipette_rack": { "label": "Micropipette rack", "file": "models/custom/micropipette-rack.glb", "placement": "table", "fit": { "height": 0.28 } },
+    "cnc_machine_prop": { "label": "CNC machining center", "file": "models/custom/cnc-machine.glb", "placement": "floor", "fit": { "height": 2.05 } },
+    "tensile_tester_prop": { "label": "Universal tensile tester", "file": "models/custom/tensile-tester.glb", "placement": "floor", "fit": { "height": 1.9 } },
+    "conveyor_belt_bay": { "label": "QA conveyor bay", "file": "models/custom/conveyor-belt-bay.glb", "placement": "floor", "fit": { "height": 0.98 } },
+    "pallet_rack_bay": { "label": "Industrial pallet rack", "file": "models/custom/pallet-rack.glb", "placement": "floor", "fit": { "height": 2.2 } },
+    "wms_barcode_scanner": { "label": "WMS barcode scanner", "file": "models/custom/wms-barcode-scanner.glb", "placement": "table", "fit": { "height": 0.21 } },
     "pos_register_terminal": { "label": "POS register terminal", "file": "models/interiors/monitor.glb", "placement": "table", "fit": { "height": 0.42 }, "screen": { "fromBounds": true, "widthPct": 0.9, "heightPct": 0.52, "centerYPct": 0.7 } },
-    "promo_display_stand": { "label": "Promo display stand", "file": "models/sales/brochure_stand.glb", "placement": "floor", "fit": { "height": 1.5 } },
-    "brochure_stand": { "label": "Brochure stand", "file": "models/sales/brochure_stand.glb", "placement": "floor", "fit": { "height": 1.5 } },
+    "promo_display_stand": { "label": "Promo display stand", "file": "models/custom/promo-stand.glb", "placement": "floor", "fit": { "height": 1.55 } },
+    "brochure_stand": { "label": "Brochure stand", "file": "models/custom/promo-stand.glb", "placement": "floor", "fit": { "height": 1.55 } },
     "product_samples": { "label": "Product samples", "file": "models/sales/product_samples.glb", "placement": "table", "fit": { "max": 0.6 } },
     "deal_bell": { "label": "Deal bell", "file": "models/sales/deal_bell.glb", "placement": "table", "fit": { "max": 0.3 } },
     "contract_folder": { "label": "Contract folder", "file": "models/sales/contract_folder.glb", "placement": "table", "fit": { "max": 0.34 } },

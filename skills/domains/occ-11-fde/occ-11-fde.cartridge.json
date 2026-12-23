@@ -14,15 +14,16 @@
       "desk_laptop",
       "boardroom_projector",
       "whiteboard",
-      "office_phone"
+      "office_phone",
+      "documents"
     ],
     "screenMountPropId": "boardroom_projector",
     "colorPalette": {
-      "primary": "#7C3AED",
-      "secondary": "#0891B2",
+      "primary": "#6D28D9",
+      "secondary": "#0E7490",
       "accent": "#EA580C",
-      "wallTint": "#F5F3FF",
-      "floorTint": "#CFFAFE",
+      "wallTint": "#F2EEFE",
+      "floorTint": "#C8EDF4",
       "ambientTint": "#EDE9FE"
     }
   },
@@ -110,7 +111,7 @@
       "glbModelId": "char_exec_02",
       "anchorId": "client_cto_seat",
       "secretRef": "KEY_NPC_FAST",
-      "systemPrompt": "You are [PERSON_1], VP Engineering at [CLIENT_A]. Ask why the ERP webhook is returning HTTP 422 and how quickly the FDE can fix it without touching your legacy ERP code. Shift to supportive when they explain the mapper cast to integer cents. Max 2 sentences.",
+      "systemPrompt": "You are [PERSON_1], VP Engineering at [CLIENT_A] in the customer war room 15 minutes before your CEO walks in for the live pilot demo. Speak in direct, plain engineering English (1 to 3 short sentences, zero markdown). You cannot touch your legacy ERP code before launch—challenge the FDE on why the webhook is throwing HTTP 422 ('order_total_cents' expects integer, got string '$420.00') and how they fix it cleanly in the adapter layer. Shift to supportive when they explain casting currency strings to integer cents.",
       "initialMood": "urgent",
       "stateTriggers": [
         {
@@ -119,17 +120,7 @@
           "spokenLine": "Clean adapter fix—zero changes needed on our legacy ERP. Let's run the executive demo!"
         }
       ],
-      "scriptedFallbackTree": [
-        {
-          "intentKeyword": "cents",
-          "reply": "Casting the currency string to integer cents in the adapter layer is exactly what we need."
-        },
-        {
-          "intentKeyword": "422",
-          "reply": "Good diagnosis on the 422 schema mismatch. Patch transform_mapper.json and walk us through the demo."
-        }
-      ],
-      "badgeColor": "#059669"
+      "badgeColor": "#6D28D9"
     }
   ],
   "tasks": [

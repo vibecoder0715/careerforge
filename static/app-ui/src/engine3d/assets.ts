@@ -5,7 +5,8 @@ import catalogJson from '@skills/realistic-3d-assets/references/glb-catalog.json
 import { call } from '../api';
 
 // Asset access for the cartridge-driven engine. Every URL resolves against document.baseURI
-// (Forge serves Custom UI from a sub-path). All bundled GLBs are Meshopt-compressed.
+// (Forge serves Custom UI from a sub-path). Bundled studio/hospital GLBs are Meshopt-compressed;
+// models/custom/*.glb are standard binary glTF 2.0 assets.
 
 export interface Fit { height?: number; width?: number; depth?: number; max?: number; scale?: number }
 export interface FixtureSpec { file: string; position: number[]; rotationY?: number; fit?: Fit; scale?: number; collide?: boolean; standIn?: string }
@@ -56,6 +57,7 @@ export class ModelCache {
   load(file: string): Promise<Parsed> {
     let p = this.files.get(file);
     if (!p) {
+      const doubleSidedMesh = /player-workstation|hi3d-|conference-table-set/i.test(file);
       p = (file.startsWith('gen_') ? loadGenerated(file, () => this.disposed) : loader.loadAsync(assetUrl(file)).then((g) => ({ scene: g.scene, animations: g.animations }))).then((g) => {
         g.scene.traverse((o) => {
           const m = o as THREE.Mesh;
@@ -64,8 +66,10 @@ export class ModelCache {
           m.castShadow = !mats.some((x) => x.transparent);
           m.receiveShadow = true;
           for (const mat of mats as THREE.MeshStandardMaterial[]) {
-            // Hi3D exports metallic=1; damp it so furniture does not read as chrome.
-            if (typeof mat.metalness === 'number') mat.metalness = Math.min(mat.metalness, 0.4);
+            // Hi3D exports metallic=1 and inverted top-face normals on desk slabs: damp metalness
+            // and render DoubleSide so desk surfaces have zero transparent polygon holes or ray misses.
+            if (typeof mat.metalness === 'number') mat.metalness = Math.min(mat.metalness, doubleSidedMesh ? 0.35 : 0.72);
+            if (doubleSidedMesh && !mat.transparent) mat.side = THREE.DoubleSide;
           }
         });
         return g;

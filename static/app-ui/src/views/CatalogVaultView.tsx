@@ -1,10 +1,9 @@
 import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { KeyRound, Plug, Library, ShieldCheck, Trash2, Save, Plus, Terminal } from 'lucide-react';
+import { KeyRound, Plug, Library, ShieldCheck, Trash2, Save, Plus } from 'lucide-react';
 import { call, inForge } from '../api';
 import type { ElementBinding, SecretMetadata, WorkspaceState } from '../types';
 import { Banner, CodeLine, CopyButton } from '../components/ui';
-import { asset } from '../theme/fonts';
-import { agentConfigs, mcpBuildPrompt } from '../prompts';
+import { CAREERFORGE_URL, agentConfigs, mcpBuildPrompt } from '../prompts';
 
 interface Props {
   state: WorkspaceState;
@@ -59,8 +58,8 @@ export function CatalogVaultView({ state, refresh }: Props) {
   return (
     <div className="page-container" id="vault-page">
       <h1 className="page-title">Catalog &amp; Vault</h1>
-      <VaultPanel initial={state.vault.availableKeys} initialElements={state.vault.elements ?? []} onChanged={refresh} />
       <McpPanel state={state} />
+      <VaultPanel initial={state.vault.availableKeys} initialElements={state.vault.elements ?? []} onChanged={refresh} />
       <CatalogPanel />
     </div>
   );
@@ -140,7 +139,7 @@ function VaultPanel({ initial, initialElements, onChanged }: { initial: SecretMe
     setMsg(null);
     try {
       await call('deleteVaultSecret', { varName });
-      setMsg({ kind: 'info', text: `${varName} override removed. CareerForge falls back to the Forge environment variable or the scripted colleague replies.` });
+      setMsg({ kind: 'info', text: `${varName} override removed. CareerForge falls back to the Forge environment variable. Configure an AI key to power live colleagues and grading.` });
       await reload();
     } catch (e) {
       setMsg({ kind: 'error', text: (e as Error).message });
@@ -154,9 +153,9 @@ function VaultPanel({ initial, initialElements, onChanged }: { initial: SecretMe
   const nameTaken = keys.some((k) => k.varName === newName);
   return (
     <div className="panel" id="vault-panel">
-      <PanelHead icon={<KeyRound {...iconProps} />} title="Secret variable vault" desc="Add API keys by name for each element: AI (Gemini, OpenAI), voice (ElevenLabs) and 3D (Tripo3D, Meshy). Agents bind elements to these names, with fallbacks. Keys are stored with Forge encrypted storage and used only on the server. Only Jira admins can change them." right={<span className="status-chip safe" id="vault-badge"><ShieldCheck size={12} style={{ verticalAlign: -2 }} /> AI sees variable name &amp; traits ONLY</span>} />
+      <PanelHead icon={<KeyRound {...iconProps} />} title="API keys" desc="Jira admins manage encrypted AI, voice and 3D keys." right={<span className="status-chip safe" id="vault-badge"><ShieldCheck size={12} style={{ verticalAlign: -2 }} /> Agents see metadata only</span>} />
       {msg && <Banner kind={msg.kind}>{msg.text}</Banner>}
-      {!inForge && <Banner kind="info">The vault works inside Jira. In preview mode every colleague uses scripted replies.</Banner>}
+      {!inForge && <Banner kind="info">The vault works inside Jira. Outside Jira, connect local server keys (`npm run play -- local`) or Forge OAuth (`npm run play -- forge`) for live AI dialogue and grading.</Banner>}
       {elements.length > 0 && (
         <div className="vault-elements" id="vault-elements" aria-label="Which keys power which element">
           {elements.map((el) => (
@@ -276,43 +275,45 @@ function VaultPanel({ initial, initialElements, onChanged }: { initial: SecretMe
 }
 
 function McpPanel({ state }: { state: WorkspaceState }) {
-  const url = state.mcp.url;
+  const url = state.mcp.appId ? state.mcp.url : CAREERFORGE_URL;
   const agents = agentConfigs(url);
+  const [client, setClient] = useState('json');
+  const selected = agents.find(a => a.id === client)!;
+  const example = 'Use CareerForge to build a Day-1 sales simulation from ' +
+    (state.projectKey ? 'Jira project ' + state.projectKey : 'the sample workspace') +
+    '. Use Windows, teal and amber, a spreadsheet and a manager handoff. Ask where to run it. Load the matching skills and Vault traits, verify every issue, file and reviewer, then test the player.';
+  const prompt = mcpBuildPrompt({ mcpUrl: url, projectKey: state.projectKey });
   return (
-    <div className="panel" id="mcp-panel">
-      <PanelHead icon={<Plug {...iconProps} />} title="Connect your coding agent (MCP)" desc="Your agent builds simulations through 10 CareerForge tools. It only ever receives aliased Jira context, contracts and variable names." />
-      <CodeLine label="MCP server URL" text={url} />
-      {!state.mcp.appId && <p className="hint">The real URL appears here after "forge deploy". It uses the UUID from app.id in manifest.yml.</p>}
-      <ol className="cf-steps">
-        <li>In Atlassian Administration, open Apps, then Sites, your site, Connected apps, CareerForge, and turn on its tools for external clients.</li>
-        <li>Add the server to your agent with one of the configs below, then sign in with your Atlassian account when the browser opens.</li>
-        <li>Give the agent the open-source skills pack: start with skills/intake-router/SKILL.md. It loads only the contracts it needs.</li>
-        <li>Paste the build prompt. Progress and the 5 gates show up in Execution Feed.</li>
-      </ol>
-      {agents.map((a) => (
-        <div className="setting-row agent-row" key={a.id}>
-          <div className="inline" style={{ gap: 12, minWidth: 0, flex: 1 }}>
-            {a.logo ? <img className="agent-logo" src={asset(a.logo)} alt="" /> : <span className="agent-logo agent-logo-fallback" aria-hidden><Terminal size={18} /></span>}
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div className="label">{a.name}</div>
-              <div className="desc">{a.where}</div>
-              <details>
-                <summary style={{ fontSize: 12 }}>Show config</summary>
-                <div className="prompt-box">{a.snippet}</div>
-              </details>
-            </div>
-          </div>
-          <CopyButton text={a.snippet} label="Copy config" variant="outlined" />
-        </div>
-      ))}
-      <div className="row-card" style={{ marginTop: 12 }}>
+    <section className="panel mcp-setup" id="mcp-panel">
+      <PanelHead icon={<Plug {...iconProps} />} title="Connect an agent" right={
+        <select aria-label="MCP client" className="input" value={client} onChange={e => setClient(e.target.value)}>
+          {agents.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+        </select>
+      } />
+      <div className="mcp-columns">
         <div>
-          <strong>Build prompt</strong>
-          <p>Works the same in every agent above. It tells the agent which tools to call and in what order.</p>
+          <h3>1. Add the server</h3>
+          <p>{selected.where}</p>
+          <pre className="prompt-box">{selected.snippet}</pre>
+          <CopyButton text={selected.snippet} label="Copy config" />
         </div>
-        <CopyButton text={mcpBuildPrompt({ mcpUrl: url, projectKey: state.projectKey, draftId: state.latestDraftId })} label="Copy prompt" />
+        <div>
+          <h3>2. Sign in</h3>
+          <p>Reload your agent. Sign in with Atlassian and select your Jira site.</p>
+          <details><summary>Missing tools?</summary>
+            <p>Enable CareerForge for external clients in Atlassian Administration → Connected apps. For npx, install Node.js. Reconnect and ask the agent to call list-tier1-menu.</p>
+            <CodeLine label="Server URL" text={url} />
+          </details>
+          <h3>3. Try a prompt</h3>
+          <p>{example}</p>
+          <div className="inline" style={{ flexWrap: 'wrap', gap: 8 }}>
+            <CopyButton text={example} label="Copy example" variant="outlined" />
+            <CopyButton text={prompt} label="Copy build instructions" variant="outlined" />
+          </div>
+          <details><summary>Full build instructions</summary><pre className="prompt-box">{prompt}</pre></details>
+        </div>
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -356,7 +357,7 @@ function CatalogPanel() {
 
   return (
     <div className="panel" id="catalog-panel">
-      <PanelHead icon={<Library {...iconProps} />} title="Workspace catalog" desc="Everything a cartridge can use. Agents pick from these ids; nothing is generated as primitive boxes." />
+      <PanelHead icon={<Library {...iconProps} />} title="Asset catalog" />
       <div className="segmented" role="tablist" aria-label="Catalog sections" style={{ marginBottom: 14 }} onKeyDown={onTabKey}>
         {tabs.map((t) => (
           <button key={t.id} type="button" role="tab" id={`cat-tab-${t.id}`} aria-controls="cat-panel" aria-selected={tab === t.id} tabIndex={tab === t.id ? 0 : -1} className={tab === t.id ? 'active' : ''} onClick={() => setTab(t.id)}>

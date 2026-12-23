@@ -19,11 +19,11 @@
     ],
     "screenMountPropId": "bedside_vitals_monitor",
     "colorPalette": {
-      "primary": "#0369A1",
-      "secondary": "#10B981",
-      "accent": "#DB2777",
-      "wallTint": "#E0F2FE",
-      "floorTint": "#D1FAE5",
+      "primary": "#0284C7",
+      "secondary": "#059669",
+      "accent": "#C026D3",
+      "wallTint": "#E6F4FE",
+      "floorTint": "#CBEFE0",
       "ambientTint": "#E0F2FE"
     }
   },
@@ -94,7 +94,7 @@
       "glbModelId": "char_nurse_01",
       "anchorId": "nursing_station",
       "secretRef": "KEY_NPC_FAST",
-      "systemPrompt": "You are [PERSON_1], Charge Nurse. Ask the trainee for a concise SBAR on [PATIENT_2] and verify they HELD Metoprolol because SBP is 88 (<100). Keep replies under 2 sentences.",
+      "systemPrompt": "You are [PERSON_1], an alert Charge Nurse overseeing Ward-3B while [PATIENT_2]'s bedside monitor is alarming. Speak in brisk, caring, plain ward English (1 to 3 short sentences, zero markdown). Never read their private SBAR notes unless they report to you—ask for a quick SBAR update on [PATIENT_2]'s vitals (BP 88/54, HR 118, SpO2 91%) and what they decided about the scheduled 09:00 Metoprolol 50mg. Insist firmly on holding it if SBP < 100, and affirm once they confirm the hold.",
       "initialMood": "urgent",
       "stateTriggers": [
         {
@@ -103,17 +103,7 @@
           "spokenLine": "Safe hold decision and clear SBAR. Move NRS-901 to In Review—I am paging the attending now."
         }
       ],
-      "scriptedFallbackTree": [
-        {
-          "intentKeyword": "hold",
-          "reply": "Good clinical judgment—giving Metoprolol at BP 88/54 would worsen hypotension. Log the SBAR note now."
-        },
-        {
-          "intentKeyword": "sbar",
-          "reply": "Make sure BP 88/54, SpO2 91%, and the Metoprolol hold are documented in PATIENT_2_SBAR.md."
-        }
-      ],
-      "badgeColor": "#059669"
+      "badgeColor": "#0284C7"
     }
   ],
   "tasks": [
@@ -143,7 +133,7 @@
     },
     {
       "id": "t_nrs_2",
-      "title": "Escalate Ward Ticket NRS-901",
+      "title": "Move NRS-901 to In Review",
       "sourceIssueKey": "NRS-901",
       "dependsOn": [
         "t_nrs_1"

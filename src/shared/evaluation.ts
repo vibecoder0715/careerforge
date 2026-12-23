@@ -34,7 +34,7 @@ export interface TaskLike {
   failureBranch?: { condition: string; nextState: string };
 }
 
-function countOccurrences(haystack: string, needle: string): number {
+export function countOccurrences(haystack: string, needle: string): number {
   if (!needle) return 0;
   const h = haystack.toLowerCase();
   const n = needle.toLowerCase();
@@ -97,7 +97,15 @@ export function evaluatePredicate(pred: PredicateLike, state: StateMap, log: Ses
         return !n || seedLines.has(n) || seedNorm.some((s) => s.includes(n));
       };
       const changed = String(actual ?? '').split(/\r?\n/).filter((l) => !isSeeded(l)).join('\n');
-      return { passed: countOccurrences(changed, String(exp)) > 0, actual };
+      if (countOccurrences(changed, String(exp)) > 0) return { passed: true, actual };
+      // A trainee can answer a seeded Markdown heading without retyping the heading.
+      let section = false;
+      for (const line of String(actual ?? '').split(/\r?\n/)) {
+        if (/^\s*#{1,6}\s/.test(line)) {
+          section = seedLines.has(norm(line)) && countOccurrences(line, String(exp)) > 0;
+        } else if (section && !isSeeded(line)) return { passed: true, actual };
+      }
+      return { passed: false, actual };
     }
     case 'gte':
       return { passed: has && Number.isFinite(Number(actual)) && Number(actual) >= Number(exp), actual };
@@ -156,7 +164,10 @@ export function runLayer1(tasks: TaskLike[], state: StateMap, log: SessionEvent[
     const deps = (t.dependsOn ?? []).map((d) => byId.get(d)).filter((d): d is TaskLike => !!d && !visiting.has(d.id));
     const dependenciesMet = deps.every((d) => evalTask(d).passed) && (t.dependsOn ?? []).every((d) => byId.has(d));
     const { passed: predicatePassed, actual } = evaluatePredicate(t.completionPredicate, state, log, baseline);
-    const triggerObserved = t.triggerEvent === 'sim:started' || seenEvents.has(t.triggerEvent);
+    const turn = /^inob:(.+)\.turns$/.exec(t.completionPredicate.stateKey);
+    const triggerObserved = turn
+      ? log.some(e => e.event === 'inob:dialogue_turn' && e.detail?.npcId === turn[1])
+      : t.triggerEvent === 'sim:started' || seenEvents.has(t.triggerEvent);
     const passed = predicatePassed && triggerObserved && dependenciesMet;
     const evidence = passed
       ? `${t.completionPredicate.stateKey} ${t.completionPredicate.operator} ${JSON.stringify(t.completionPredicate.expectedValue)}`

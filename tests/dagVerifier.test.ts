@@ -6,7 +6,9 @@ import { verifyTaskDag, isMutableStateKey, OS_EMITTED_EVENTS } from '../src/veri
 import { finalizeAndVerify } from '../src/verifier/finalizeAndVerify';
 import { SimulationCartridgeSchema } from '../src/types/cartridge';
 import { isWhitelistedEmbed, toEmbedUrl } from '../src/shared/osContract';
-import { configureOsProfile, wireInobCharacters } from '../src/mcp/actions';
+import { exportCartridge, fetchTier2SkillContract, extractJiraContextBrief, finalizeAndVerifyAction, configureOsProfile, wireInobCharacters, searchResources } from '../src/mcp/actions';
+import { runBrain3dProbe } from '../src/verifier/brain3dProbe';
+import { clearModelCache, setFetchForTests } from '../src/llm/gemini';
 import { validateColorPalette } from '../src/shared/colorPalette';
 import { runLayer1, vfsBaseline } from '../src/shared/evaluation';
 import { scrubContextDeterministically } from '../src/privacy/piiScrubber';
@@ -114,7 +116,7 @@ describe('dagVerifier — 4-point task DAG checks', () => {
       const res = await finalizeAndVerify({ draftId: `tpl_${id}`, cartridge: tpl }, { persist: true, origin: 'template' });
       if (res.status !== 'PASS') throw new Error(JSON.stringify(res.errors, null, 2));
       expect(res.verificationSummary.gates.every((g) => g.status === 'PASS')).toBe(true);
-      expect(res.verificationSummary.probe.connectivityMode).toBe('scripted_fallback_verified');
+      expect(res.verificationSummary.probe.connectivityMode).toBe('awaiting_ai_key');
       expect(fs.existsSync(path.join(domainsDir, id, 'SKILL.md'))).toBe(true);
     });
 
@@ -144,7 +146,7 @@ describe('dagVerifier — 4-point task DAG checks', () => {
     expect(res.status).toBe('PASS');
   });
 
-  it.each(['occ-02-biz-sales-hr', 'custom', 'occ-09-nursing'])('in-Jira compiler (%s) turns the scrubbed sample workspace into a cartridge that passes all 5 gates', async (domainPack) => {
+  it.each([...TEMPLATE_IDS, 'custom'])('in-Jira compiler (%s) turns the scrubbed sample workspace into a cartridge that passes all 5 gates', async (domainPack) => {
     const scrub = await scrubContextDeterministically(buildDemoWorkspace(), { draftId: `draft_compile_${domainPack}` });
     const cartridge = compileFromIR(scrub.workflowIR, { domainPack, skin: 'windows', includePitch: domainPack !== 'occ-09-nursing' });
     expect(verifyTaskDag(cartridge)).toEqual([]);
@@ -337,5 +339,96 @@ describe('dagVerifier — 4-point task DAG checks', () => {
 
     const tier1 = await getTier1Menu();
     expect(tier1.estimatedTokens).toBeLessThanOrEqual(520);
+  });
+});
+
+describe('MCP delivery', () => {
+  const actor = 'test-builder';
+  it('asks for a destination before extracting', async () => {
+    expect(await extractJiraContextBrief({ useDemoWorkspace: true }, actor)).toMatchObject({ errors: [{ code: 'TARGET_REQUIRED' }] });
+  });
+  it('merges a tonal palette, exports the template and blocks lost Jira work', async () => {
+    const brief = await extractJiraContextBrief({ useDemoWorkspace: true, deliveryTarget: 'localhost' }, actor);
+    if (!('draftId' in brief)) throw Error(JSON.stringify(brief));
+    const domainPack = 'occ-02-biz-sales-hr';
+    const seed = loadTemplate(domainPack);
+    const patchJson = JSON.stringify({ world: { colorPalette: { primary: '#106565', secondary: '#297E7E', accent: '#F59E0B' } },
+      osProfile: { initialOpenApp: 'sheet' }, tasks: [{ id: seed.tasks[0].id, title: 'Check pipeline' }] });
+    expect(await finalizeAndVerifyAction({ draftId: brief.draftId, domainPack }, actor)).toMatchObject({ errors: [{ code: 'RESOURCES_REQUIRED' }] });
+    const bundle = await fetchTier2SkillContract({ draftId: brief.draftId, moduleIds: domainPack }, actor);
+    if (!('vault' in bundle)) throw Error('missing resources');
+    expect(Object.keys(bundle.vault.availableKeys[0]).sort()).toEqual(['configured','provider','traits','varName']);
+    expect(bundle.vault.elements.map(e => e.element)).toContain('character_voice');
+    const result = await finalizeAndVerifyAction({ draftId: brief.draftId, domainPack, patchJson }, actor);
+    if (!('cartridge' in result) || !result.cartridge) throw Error(JSON.stringify(result));
+    expect(await exportCartridge({ cartridgeId: result.cartridgeId }, 'different-user')).toMatchObject({ status: 'FAILED' });
+    expect(await exportCartridge({ cartridgeId: result.cartridgeId }, actor)).toMatchObject({ cartridge: { id: result.cartridgeId } });
+    const c = result.cartridge;
+    expect(c.tasks[0]).toMatchObject({ title: 'Check pipeline', completionPredicate: seed.tasks[0].completionPredicate });
+    expect(c.osProfile.initialOpenApp).toBe('sheet');
+    expect(c.world.colorPalette.secondary).toBe('#297E7E');
+    const target = c.osProfile.vfsFiles.find(f => f.editable)!;
+    target.content = '## ROI points';
+    c.tasks[0].completionPredicate = { stateKey: 'vfs:' + target.path, operator: 'contains', expectedValue: 'ROI' };
+    c.tasks[0].triggerEvent = 'vfs:file_saved';
+    const warning = await finalizeAndVerify({ cartridge: c }, { persist: false });
+    expect(warning).toMatchObject({ status: 'PASS', warnings: [expect.stringContaining('already contains')] });
+    c.tasks = seed.tasks;
+    c.osProfile.seedMiniJiraTickets = [];
+    c.osProfile.vfsFiles = [];
+    c.osProfile.seedEmails = [];
+    c.osProfile.phoneAlerts = [];
+    c.inobCharacters = seed.inobCharacters;
+    const failure = await finalizeAndVerify({ draftId: brief.draftId, cartridge: c }, { persist: false });
+    if (failure.status !== 'FAILED') throw Error('Accepted missing work');
+    expect(failure.errors.map(e => e.code)).toEqual(expect.arrayContaining(['MISSING_ISSUE', 'MISSING_ARTIFACT', 'MISSING_STAKEHOLDER']));
+  });
+  it('includes compatible props outside the starter scene', async () => {
+    const response = JSON.stringify(await fetchTier2Contracts('realistic-3d,occ-02-biz-sales-hr'));
+    for (const id of ['deal_bell', 'contract_folder', 'office_plant']) expect(response).toContain(id);
+  });
+});
+
+describe('Live AI brain & custom 3D catalog guarantees', () => {
+  it('ships real non-stand-in custom GLB assets on disk and embeds CareerSim design rules', async () => {
+    const catalogPath = path.resolve(__dirname, '../skills/realistic-3d-assets/references/glb-catalog.json');
+    const catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8')) as {
+      props: Record<string, { file: string; standIn?: boolean }>;
+    };
+    const customEntries = Object.entries(catalog.props).filter(([, p]) => p.file.startsWith('models/custom/'));
+    expect(customEntries.length).toBeGreaterThanOrEqual(18);
+    for (const [id, prop] of customEntries) {
+      expect(prop.standIn, `${id} should use bespoke custom model`).toBeFalsy();
+      const abs = path.resolve(__dirname, '../static/app-ui/public', prop.file);
+      expect(fs.existsSync(abs), `missing custom GLB ${abs}`).toBe(true);
+      expect(fs.statSync(abs).size).toBeGreaterThan(1024);
+    }
+
+    const tier2 = await fetchTier2Contracts('intake-router');
+    const mod = tier2.loaded.find((m) => m.id === 'intake-router')?.content as { simulationDesignRules?: string };
+    expect(mod?.simulationDesignRules).toContain('Private Screen Boundary');
+    expect(searchResources({ query: 'Private Screen Boundary' }).total).toBeGreaterThan(0);
+    expect(searchResources({ query: 'scripted_fallback_verified' }).total).toBe(0);
+  });
+
+  it('rejects shallow <80 char NPC personas and fails Gate 5 when live AI probe fails', async () => {
+    const shallow = clone(salesSample);
+    shallow.inobCharacters[0].systemPrompt = 'Too short.';
+    expect(SimulationCartridgeSchema.safeParse(shallow).success).toBe(false);
+    const probeShallow = await runBrain3dProbe(shallow, { live: false });
+    expect(probeShallow.errors.some((e) => e.code === 'PERSONA_TOO_SHALLOW')).toBe(true);
+
+    clearModelCache();
+    process.env.KEY_1 = 'AQ.Ab8RN6Itestkeyfail_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    setFetchForTests(async () => new Response('{"error":"upstream failed"}', { status: 500 }));
+    try {
+      const failed = await runBrain3dProbe(clone(salesSample), { live: true });
+      expect(failed.summary.connectivityMode).toBe('failed');
+      expect(failed.errors.some((e) => e.code === 'LIVE_AI_PROBE_FAILED')).toBe(true);
+    } finally {
+      setFetchForTests(null);
+      clearModelCache();
+      delete process.env.KEY_1;
+    }
   });
 });

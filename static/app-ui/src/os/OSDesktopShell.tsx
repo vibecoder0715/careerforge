@@ -96,6 +96,7 @@ export function OSDesktopShell({ store, cartridge, onClose, talkTo, onSlide, lau
 
   useEffect(() => {
     if (launch) open(launch.app, launch.arg);
+    else if (cartridge.osProfile.initialOpenApp) open(cartridge.osProfile.initialOpenApp);
   }, [launch?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {

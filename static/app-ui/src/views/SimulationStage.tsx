@@ -1,5 +1,6 @@
+import { brain, importCartridge } from '../localBackend';
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Play, ArrowLeft, Clock, Eye, User as UserIcon, Volume2, VolumeX, Flag, Monitor, MessageSquare, Send, Mic, MicOff, X, CheckCircle2, Circle, ChevronDown, ChevronUp, BellRing, Sparkles } from 'lucide-react';
+import { Camera, Play, ArrowLeft, Clock, Eye, User as UserIcon, Volume2, VolumeX, Flag, Monitor, MessageSquare, Send, Mic, MicOff, X, CheckCircle2, Circle, ChevronDown, ChevronUp, BellRing, Sparkles } from 'lucide-react';
 import { toDisplaySpans } from '@shared/inobCore';
 import { contrastText, paletteForDomain } from '@shared/colorPalette';
 import { call, inForge } from '../api';
@@ -57,8 +58,8 @@ export function SimulationStage({ state, refresh, requested, onConsumed, default
     ...(issueKey ? [{ id: 'issue', title: `Built from ${issueKey}`, items: state.cartridges.filter((c) => c.sourceIssueKeys.includes(issueKey)), empty: 'No simulation uses this issue yet. Open CareerForge Studio from the project bar to build one from your Jira work.' }] : []),
     {
       id: 'compiled',
-      title: 'Built from your Jira',
-      items: state.cartridges.filter((c) => c.origin === 'compiled'),
+      title: inForge ? 'Built from your Jira' : 'Practice library',
+      items: state.cartridges.filter((c) => !inForge || c.origin === 'compiled'),
       empty: 'No simulations built yet. Select Jira issues on Intake and click Build simulation, or connect your coding agent via MCP to generate one.',
     },
   ];
@@ -66,6 +67,18 @@ export function SimulationStage({ state, refresh, requested, onConsumed, default
     <div className="page-container" id="stage-page">
       <h1 className="page-title">Simulations</h1>
       {err && <Banner kind="error">{err}</Banner>}
+      {!inForge && <p className="hint">{brain === 'local' ? 'Local AI dialogue and evaluation' : brain === 'forge' ? 'Forge OAuth AI dialogue and practice evaluation' : 'Live AI required for dialogue and scoring: start `npm run play -- local` or `npm run play -- forge` (or play inside Jira).'}</p>}
+      {!inForge && <label>Open verified cartridge JSON <input type="file" accept=".json" onChange={async e => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        e.target.value = '';
+        try {
+          if (file.size > 1024000) throw new Error('Choose a cartridge under 1 MB.');
+          const data = JSON.parse(await file.text());
+          setCartridge(importCartridge(data.cartridge ?? data));
+          setErr('');
+        } catch { setErr('Choose a valid CareerForge cartridge exported after verification.'); }
+      }} /></label>}
       <div id="sim-launcher">
         {groups.map((g, gi) => (
           <section key={g.id} aria-labelledby={`grp-${g.id}`}>
@@ -228,7 +241,9 @@ function PlayStage({ cartridge, store, adapter, onExit, onScored, paused, sessio
   const [actions, setActions] = useState<Record<string, { action: string; nonce: number }>>({});
   const [slide, setSlide] = useState<{ heading: string; bullets: string[]; index: number; total: number; title: string } | null>(null);
   const [muted, setMuted] = useState(false);
-  const [hudOpen, setHudOpen] = useState(true);
+  const [capture, setCapture] = useState(0);
+  const [snapshot, setSnapshot] = useState<string | null>(null);
+  const [hudOpen, setHudOpen] = useState(false);
   const [ending, setEnding] = useState(false);
   const [endError, setEndError] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
@@ -239,6 +254,18 @@ function PlayStage({ cartridge, store, adapter, onExit, onScored, paused, sessio
   const startedAt = useSim(store, (s) => s.startedAt);
   const l1 = useTaskProgress(store, cartridge);
   const task = currentTask(cartridge, l1);
+  const [notice, setNotice] = useState('');
+  const lastDone = useRef<string[]>([]);
+  useEffect(() => {
+    const added = l1.perTask.filter(t => t.passed && !lastDone.current.includes(t.id));
+    lastDone.current = l1.passedTasks;
+    if (added.length) setNotice('✓ ' + added.map(t => t.title).join(' · '));
+  }, [l1]);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(''), 3400);
+    return () => clearTimeout(timer);
+  }, [notice]);
   const subtitleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const waveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -299,10 +326,17 @@ function PlayStage({ cartridge, store, adapter, onExit, onScored, paused, sessio
   );
 
   const unread = mail.filter((m) => m.folder === 'inbox' && m.unread).length;
+  const key = task?.completionPredicate.stateKey ?? '';
+  const path = key.startsWith('vfs:') ? key.slice(4) : undefined;
+  const target = path ? (/\.csv$/i.test(path) ? 'sheet' : 'docs') : key.split(':')[0];
+  const taskApp = cartridge.osProfile.enabledApps.find(app => app === target);
+  const station = target === 'inob' ? 'Colleague' : taskApp === 'mini_jira' ? 'Board' : taskApp ?? 'Workstation';
   const screen: ScreenContent = useMemo(() => {
-    if (slide) return { kind: 'slide', deckTitle: slide.title, heading: slide.heading, bullets: slide.bullets, index: slide.index, total: slide.total, palette: screenPalette };
+    if (slide && osOpen) return { kind: 'slide', deckTitle: slide.title, heading: slide.heading, bullets: slide.bullets, index: slide.index, total: slide.total, palette: screenPalette };
     if (osOpen) return { kind: 'desktop', skin: cartridge.osProfile.skin, title: activeTitle, lines: [`${unread} unread email${unread === 1 ? '' : 's'}`, task ? `Now: ${task.title}` : 'All tasks complete', `${l1.passedTasks.length} of ${cartridge.tasks.length} tasks done`], palette: screenPalette };
-    return { kind: 'idle', label: cartridge.osProfile.presentationDeck.enabled ? cartridge.osProfile.presentationDeck.title : cartridge.title, palette: screenPalette };
+    if (task) return { kind: 'task', title: task.title, station, instruction: task.gherkin.when || hintFor(task),
+      done: l1.passedTasks.length, total: cartridge.tasks.length, palette: screenPalette };
+    return { kind: 'idle', label: 'Shift complete', palette: screenPalette };
   }, [slide, osOpen, activeTitle, unread, task?.id, l1.passedTasks.length, cartridge, screenPalette]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const openOs = useCallback((app?: OsAppId, arg?: string) => {
@@ -324,10 +358,12 @@ function PlayStage({ cartridge, store, adapter, onExit, onScored, paused, sessio
     const onKey = (e: KeyboardEvent) => {
       if (paused || ending || typing(e.target)) return;
       if (e.key === 'Escape') {
-        if (chatNpc) setChatNpc(null);
+        if (snapshot !== null) setSnapshot(null);
+        else if (chatNpc) setChatNpc(null);
         else if (osOpen) setOsOpen(false);
         return;
       }
+      if (snapshot !== null) return;
       // While a conversation or the desktop is open, T/F/V belong to that panel.
       if (osOpen || chatNpc) return;
       if (e.code === 'KeyT' && prox.npcId) {
@@ -340,7 +376,7 @@ function PlayStage({ cartridge, store, adapter, onExit, onScored, paused, sessio
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [paused, ending, chatNpc, osOpen, prox, talkTo, openOs]);
+  }, [snapshot, paused, ending, chatNpc, osOpen, prox, talkTo, openOs]);
 
   const elapsed = Math.max(0, (now - startedAt) / 1000);
 
@@ -363,13 +399,22 @@ function PlayStage({ cartridge, store, adapter, onExit, onScored, paused, sessio
       const eventLog = [...head, ...tail].sort((a, b) => a.ts - b.ts);
       const sessionId = await session.current;
       if (inForge && !sessionId) throw new Error('This shift could not be registered with Jira, so it cannot be scored. Go back to the office and start the simulation again.');
+      const mailSent = s.mail
+        .filter((m) => m.folder === 'sent')
+        .slice(0, 30)
+        .map((m) => ({ to: m.to, subject: m.subject, body: m.body, inReplyTo: m.inReplyTo, ts: m.ts }));
+      const ticketComments = s.tickets
+        .flatMap((t) => t.comments.map((c) => ({ key: t.key, status: t.status, author: c.author, text: c.text, ts: c.ts })))
+        .slice(-50);
       const card = await call<Scorecard>('evaluateAttempt', {
         cartridgeId: cartridge.id,
         sessionId,
         stateMap: s.stateMap,
         eventLog,
         transcript: s.presenter.transcript,
-        dialogue: s.dialogue.map((d) => ({ speaker: d.speaker, npcId: d.npcId, text: d.text })),
+        dialogue: s.dialogue.map((d) => ({ speaker: d.speaker, npcId: d.npcId, text: d.text, source: d.source })),
+        mailSent,
+        ticketComments,
         durationSec: Math.round(elapsed),
       });
       onScored(card);
@@ -389,11 +434,18 @@ function PlayStage({ cartridge, store, adapter, onExit, onScored, paused, sessio
         cartridge={cartridge}
         viewMode={viewMode}
         screen={screen}
+        capture={capture}
+        onCapture={setSnapshot}
         npcVisuals={npcVisuals}
-        controlsLocked={osOpen || paused || ending}
+        controlsLocked={osOpen || paused || ending || snapshot !== null}
         onNpcClick={talkTo}
         onWorkstation={() => openOs()}
-        onScreen={() => (cartridge.osProfile.enabledApps.includes('presenter') ? openOs('presenter') : openOs())}
+        onScreen={() => {
+          const contact = cartridge.inobCharacters.find(n => key.startsWith('inob:' + n.id + '.'));
+          if (contact) talkTo(contact.id);
+          else if (task) openOs(taskApp, path);
+          else setHudOpen(true);
+        }}
         onProximity={setProx}
         onStatus={setStatus}
       />
@@ -410,6 +462,11 @@ function PlayStage({ cartridge, store, adapter, onExit, onScored, paused, sessio
         </div>
       )}
 
+      {snapshot !== null && <dialog open className="scene-capture" aria-label="Review room screenshot">
+        {snapshot ? <img src={snapshot} alt="Captured workplace" /> : <p>Unable to capture this view.</p>}
+        {snapshot && <a className="btn-outlined" download="careerforge-room.png" href={snapshot}>Save PNG</a>}
+        <button className="btn-clay" autoFocus onClick={() => setSnapshot(null)}>Close</button>
+      </dialog>}
       <div className="hud-top">
         <div className="hud-card hud-tasks">
           <div className="hud-head">
@@ -417,7 +474,7 @@ function PlayStage({ cartridge, store, adapter, onExit, onScored, paused, sessio
               <ArrowLeft size={16} />
             </button>
             <div style={{ minWidth: 0, flex: 1 }}>
-              <strong className="hud-title">{cartridge.title}</strong>
+              <strong className="hud-title" title={cartridge.title}>{hudOpen ? cartridge.title : task ? station + ' · ' + task.title.split(/\s+/).slice(0, 5).join(' ') : 'Shift complete'}</strong>
               <div className="hud-sub">
                 <Clock size={12} /> {fmt(elapsed)} · {l1.passedTasks.length}/{cartridge.tasks.length} tasks · {l1.deterministicScore}%
               </div>
@@ -435,6 +492,7 @@ function PlayStage({ cartridge, store, adapter, onExit, onScored, paused, sessio
                     {t.passed ? <CheckCircle2 size={14} /> : <Circle size={14} />}
                     <span>
                       {t.title}
+                      {t.predicatePassed && t.triggerObserved && !t.dependenciesMet && <small>Recorded · waiting for prerequisites</small>}
                       {isNow && <small>{hintFor(cartridge.tasks.find((x) => x.id === t.id)!)}</small>}
                     </span>
                   </li>
@@ -453,6 +511,7 @@ function PlayStage({ cartridge, store, adapter, onExit, onScored, paused, sessio
               <UserIcon size={13} /> 3rd View
             </button>
           </div>
+          <button className="hud-btn" title="Capture room for review" aria-label="Capture room" disabled={status.state !== 'ready' && status.state !== 'partial'} onClick={() => setCapture(n => n + 1)}><Camera size={16} /></button>
           <button className="hud-btn" onClick={() => setMuted((m) => !m)} aria-pressed={muted} aria-label={muted ? 'Unmute colleagues' : 'Mute colleagues'} title={muted ? 'Unmute' : 'Mute'}>
             {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
           </button>
@@ -498,7 +557,7 @@ function PlayStage({ cartridge, store, adapter, onExit, onScored, paused, sessio
           )}
         </div>
       )}
-      {!osOpen && !chatNpc && !proxNpc && !prox.workstation && status.state !== 'loading' && <div className="hud-keys">WASD move · drag to look · Q/E turn · V switch view · click a colleague to talk</div>}
+      {!osOpen && !chatNpc && !proxNpc && !prox.workstation && !toasts.length && !subtitle && status.state !== 'loading' && <div className="hud-keys">WASD move · Drag look · T talk · F desk</div>}
 
       {subtitle && subNpc && !chatNpc && (
         <div className="hud-subtitle" aria-live="polite">
@@ -508,12 +567,11 @@ function PlayStage({ cartridge, store, adapter, onExit, onScored, paused, sessio
 
       {!osOpen && !chatNpc && !ending && toasts.length > 0 && (
         <div className="stage-toasts">
-          {toasts.slice(-2).map((t) => (
+          {toasts.slice(-1).map((t) => (
             <div key={t.id} className="os-toast alert">
               <BellRing size={14} />
               <div>
-                <strong>{t.title}</strong>
-                <p>{t.body}</p>
+                <details><summary>{t.title.split(/\s+/).slice(0, 4).join(' ')}</summary><p>{t.body}</p></details>
                 <div className="toast-actions">
                   {cartridge.osProfile.enabledApps.includes('phone') && <button onClick={() => (openOs('phone'), store.dismissToast(t.id))}>Open phone</button>}
                   <button onClick={() => store.dismissToast(t.id)}>Dismiss</button>
@@ -526,6 +584,7 @@ function PlayStage({ cartridge, store, adapter, onExit, onScored, paused, sessio
 
       {chatNpc && <ChatPanel key={chatNpc} cartridge={cartridge} store={store} adapter={adapter} npcId={chatNpc} thinking={thinking === chatNpc} speaking={speaking === chatNpc} taskTitle={task?.title} onClose={() => setChatNpc(null)} />}
 
+      {notice && <div className="task-notice" role="status">{notice} · {l1.deterministicScore}%</div>}
       {osMounted && (
         <div className="stage-os-layer" hidden={!osOpen} aria-hidden={!osOpen}>
           <OSDesktopShell store={store} cartridge={cartridge} onClose={() => setOsOpen(false)} talkTo={talkTo} onSlide={onSlide} launch={launch} active={osOpen} />
@@ -546,11 +605,14 @@ function ChatPanel({ cartridge, store, adapter, npcId, thinking, speaking, taskT
   const dialogue = useSim(store, (s) => s.dialogue);
   const moods = useSim(store, (s) => s.npcMoods);
   const activeTitle = useSim(store, (s) => s.activeTitle);
+  const tickets = useSim(store, (s) => s.tickets);
+  const presenter = useSim(store, (s) => s.presenter);
   const turns = dialogue.filter((d) => d.npcId === npcId);
   const [text, setText] = useState('');
   const [interim, setInterim] = useState('');
   const [listening, setListening] = useState(false);
   const [micErr, setMicErr] = useState<string | null>(null);
+  const [aiErr, setAiErr] = useState<string | null>(null);
   const listener = useRef<Listener | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -575,11 +637,22 @@ function ChatPanel({ cartridge, store, adapter, npcId, thinking, speaking, taskT
     const msg = (raw ?? text).trim();
     if (!msg || busy.current || closed.current) return;
     busy.current = true;
+    setAiErr(null);
     setText('');
     setInterim('');
     adapter.interrupt();
+    const sceneFacts = [`Trainee screen: ${activeTitle}`, taskTitle ? `Current task focus: ${taskTitle}` : 'All tasks are complete'].filter(Boolean);
+    const progressFacts = [
+      tickets.length ? `Board status: ${tickets.map((t) => `${t.key}=${t.status}${t.comments.length ? ` (${t.comments.length} note${t.comments.length > 1 ? 's' : ''})` : ''}`).join(', ')}` : '',
+      cartridge.osProfile.presentationDeck.enabled ? `Presentation pitch: ${presenter.completed ? 'completed' : `slide ${presenter.slideIndex + 1}`}` : '',
+    ].filter(Boolean);
     try {
-      await adapter.talk(npcId, msg, [`Trainee screen: ${activeTitle}`, taskTitle ? `Trainee's current task: ${taskTitle}` : 'All tasks are complete'].filter(Boolean));
+      await adapter.talk(npcId, msg, sceneFacts, progressFacts);
+    } catch (e) {
+      if (!closed.current) {
+        setText(msg);
+        setAiErr((e as Error)?.message || 'Unable to reach live AI for this colleague.');
+      }
     } finally {
       busy.current = false;
     }
@@ -645,12 +718,21 @@ function ChatPanel({ cartridge, store, adapter, npcId, thinking, speaking, taskT
         {turns.map((t, i) => (
           <div key={i} className={`chat-msg ${t.speaker}`} style={t.speaker === 'trainee' ? { background: npcBadge, color: badgeFg } : undefined}>
             {t.speaker === 'npc' ? <Spans spans={toDisplaySpans(t.text)} /> : t.text}
-            {t.speaker === 'npc' && t.source === 'scripted' && <span className="chat-src" title="Scripted reply (offline or no AI key)"> · scripted</span>}
             {t.speaker === 'npc' && t.source === 'trigger' && <span className="chat-src"> <Sparkles size={10} /></span>}
           </div>
         ))}
         {thinking && <div className="chat-msg npc thinking" aria-label="Thinking">…</div>}
       </div>
+      {aiErr && (
+        <div className="chat-err" role="alert" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <span>{aiErr}</span>
+          {text.trim() && (
+            <button type="button" className="btn-outlined" style={{ padding: '3px 8px', fontSize: 12, flexShrink: 0 }} onClick={() => void send()} disabled={thinking}>
+              Retry
+            </button>
+          )}
+        </div>
+      )}
       {micErr && <p className="chat-err">{micErr}</p>}
       <form
         className="chat-input"

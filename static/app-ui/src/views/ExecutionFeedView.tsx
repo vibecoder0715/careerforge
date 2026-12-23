@@ -16,7 +16,7 @@ const GATES: Array<{ name: LatestVerification['gates'][number]['name']; title: s
   { name: 'SCHEMA', title: 'Schema', what: 'Cartridge matches the SimulationCartridge contract.' },
   { name: 'ASSET_INTEGRITY', title: 'Assets & secret refs', what: 'Every room, prop, rig and secretRef exists.' },
   { name: 'PII_RESCAN', title: 'Zero-PII re-scan', what: 'No raw name, email, host or key slipped into the build.' },
-  { name: 'DAG_VERIFIER', title: 'Task graph', what: 'Tasks are acyclic, reachable, emitted by the OS and mutable.' },
+  { name: 'DAG_VERIFIER', title: 'Task graph', what: 'Checks dependencies, actions, Jira issues, files and reviewers.' },
   { name: 'BRAIN_3D_PROBE', title: 'Brain-to-3D probe', what: 'Prompt caps hold and one live call maps onto a real animation.' },
 ];
 const POLL_MS = 3000;
@@ -42,7 +42,7 @@ const KIND_LABEL: Record<string, string> = { mcp_call: 'MCP call', skill_loaded:
 
 export function ExecutionFeedView({ state, navigate, onFeed }: Props) {
   const [feed, setFeed] = useState<FeedEvent[]>(state.feed);
-  const [latest, setLatest] = useState<LatestVerification | null>(state.latestVerification);
+  const [verified, setLatest] = useState<LatestVerification | null>(state.latestVerification);
   const [filter, setFilter] = useState<Filter>('all');
   const [q, setQ] = useState('');
   const [pollError, setPollError] = useState(false);
@@ -75,12 +75,16 @@ export function ExecutionFeedView({ state, navigate, onFeed }: Props) {
 
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    return feed.filter((e) => (filter === 'all' || e.kind === filter) && (!needle || `${e.title} ${e.detail ?? ''}`.toLowerCase().includes(needle)));
+    return feed.filter((e) => (filter === 'all' || e.kind === filter) && (!needle || `${e.draftId ?? ''} ${e.title} ${e.detail ?? ''}`.toLowerCase().includes(needle)));
   }, [feed, filter, q]);
 
-  const newest = feed[0];
+  const newest = feed.find(e => e.draftId);
+  const currentId = newest?.draftId ?? verified?.draftId;
+  const latest = verified?.draftId === currentId && (!newest || newest.kind === 'verifier' || newest.ts <= (verified?.at ?? 0)) ? verified : null;
   const working = !!newest && Date.now() - newest.ts < 20_000 && newest.kind !== 'verifier' && newest.kind !== 'player';
-  const status = working
+  const status = newest?.status === 'error' && !latest
+    ? { cls: 'waiting', title: newest.title, detail: newest.detail ?? 'Review the latest draft errors and retry.' }
+    : working
     ? { cls: 'busy', title: 'Agent is working', detail: newest!.title }
     : latest?.status === 'PASS'
       ? { cls: 'ready', title: 'Ready to play', detail: `Last build passed all 5 gates ${timeAgo(latest.at)}.` }
@@ -88,10 +92,10 @@ export function ExecutionFeedView({ state, navigate, onFeed }: Props) {
         ? { cls: 'waiting', title: 'Build needs fixes', detail: `${latest.errors.length} error(s) in ${latest.gates.filter((g) => g.status === 'FAIL').map((g) => g.name.replace(/_/g, ' ')).join(', ')}. The agent gets the whole list in one payload.` }
         : { cls: '', title: 'Waiting for a build', detail: 'Select Jira issues on Intake, or paste the MCP prompt into your agent.' };
 
-  const sinceBuild = latest ? feed.filter((e) => e.ts >= latest.at - 10 * 60_000) : feed;
+  const sinceBuild = feed.filter(e => e.draftId === currentId);
   const mcpCalls = sinceBuild.filter((e) => e.kind === 'mcp_call').length;
   const skills = sinceBuild.filter((e) => e.kind === 'skill_loaded').length;
-  const errors = feed.filter((e) => e.status === 'error').length;
+  const errors = sinceBuild.filter((e) => e.status === 'error').length;
   const gatesPassed = latest ? latest.gates.filter((g) => g.status === 'PASS').length : 0;
 
   return (

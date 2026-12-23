@@ -14,15 +14,16 @@
       "pos_register_terminal",
       "promo_display_stand",
       "counter_menu_board",
-      "office_phone"
+      "office_phone",
+      "product_samples"
     ],
     "screenMountPropId": "pos_register_terminal",
     "colorPalette": {
-      "primary": "#E11D48",
-      "secondary": "#0D9488",
+      "primary": "#BE123C",
+      "secondary": "#0F766E",
       "accent": "#D97706",
-      "wallTint": "#FFF1F2",
-      "floorTint": "#FEF3C7",
+      "wallTint": "#FDF0F2",
+      "floorTint": "#F6E5C3",
       "ambientTint": "#FFE4E6"
     }
   },
@@ -85,7 +86,7 @@
       "glbModelId": "char_customer_01",
       "anchorId": "customer_queue",
       "secretRef": "KEY_NPC_FAST",
-      "systemPrompt": "You are [PERSON_1], a tired customer whose counter order was delayed. Start mildly frustrated, but warm up quickly whenever the trainee shows politeness, empathy, or offers a helpful fix. Keep replies natural and under 2 sentences.",
+      "systemPrompt": "You are [PERSON_1], an everyday walk-in customer who waited 20 minutes and received a cold counter order. Talk naturally like a real customer in 1 to 3 short everyday sentences (no markdown or corporate words). Start mildly frustrated and impatient; if the trainee ignores your frustration or snaps back, stay guarded. As soon as they apologize warmly, listen, or offer a fresh replacement/combo solution, soften up, appreciate their kindness, and ask cheerfully about today's combo promo.",
       "initialMood": "urgent",
       "stateTriggers": [
         {
@@ -94,23 +95,13 @@
           "spokenLine": "Thanks for listening and sorting that out so kindly—I really appreciate it!"
         }
       ],
-      "scriptedFallbackTree": [
-        {
-          "intentKeyword": "sorry",
-          "reply": "Thank you for apologizing—I know it's busy today. A fresh replacement would be great."
-        },
-        {
-          "intentKeyword": "help",
-          "reply": "I appreciate your patience! Can you also tell me about the combo promo on the stand?"
-        }
-      ],
-      "badgeColor": "#059669"
+      "badgeColor": "#BE123C"
     }
   ],
   "tasks": [
     {
       "id": "t_svc_1",
-      "title": "Engage Warmly With Customer at Counter",
+      "title": "Save your customer handoff in Shift_Reflection.md",
       "sourceIssueKey": "SVC-801",
       "dependsOn": [],
       "parallelSafe": true,

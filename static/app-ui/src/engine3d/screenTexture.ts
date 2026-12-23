@@ -5,6 +5,7 @@
 export type ScreenPalette = { primary: string; secondary: string; accent: string };
 
 export type ScreenContent =
+  | { kind: 'task'; title: string; instruction: string; station: string; done: number; total: number; palette: ScreenPalette }
   | { kind: 'slide'; deckTitle: string; heading: string; bullets: string[]; index: number; total: number; palette?: ScreenPalette }
   | { kind: 'desktop'; skin: string; title: string; lines: string[]; palette?: ScreenPalette }
   | { kind: 'idle'; label: string; palette?: ScreenPalette };
@@ -36,6 +37,31 @@ export function drawScreen(canvas: HTMLCanvasElement, content: ScreenContent): v
   const W = canvas.width;
   const H = canvas.height;
   const pal = content.palette ?? { primary: '#2563EB', secondary: '#059669', accent: '#EA580C' };
+  if (content.kind === 'task') {
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, pal.primary);
+    bg.addColorStop(1, pal.secondary);
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(5, 16, 30, .64)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = pal.accent;
+    ctx.fillRect(48, 52, 12, 36);
+    ctx.fillStyle = '#fff';
+    ctx.font = '700 32px Inter, sans-serif';
+    ctx.fillText(content.station.toUpperCase(), 84, 82, 640);
+    ctx.fillText(content.done + ' / ' + content.total, W - 184, 82);
+    ctx.font = '700 58px Inter, sans-serif';
+    const lines = wrap(ctx, content.title, W - 100);
+    lines.slice(0, 3).forEach((line, i) => ctx.fillText(line, 48, 178 + i * 68, W - 96));
+    ctx.font = '32px Inter, sans-serif';
+    wrap(ctx, content.instruction, W - 100).slice(0, 3).forEach((line, i) => ctx.fillText(line, 48, 390 + i * 40, W - 96));
+    ctx.fillStyle = '#ffffff40';
+    ctx.fillRect(48, H - 58, W - 96, 12);
+    ctx.fillStyle = pal.accent;
+    ctx.fillRect(48, H - 58, (W - 96) * content.done / content.total, 12);
+    return;
+  }
   if (content.kind === 'slide') {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, W, H);
@@ -76,7 +102,7 @@ export function drawScreen(canvas: HTMLCanvasElement, content: ScreenContent): v
     return;
   }
   if (content.kind === 'desktop') {
-    const [a, b] = SKIN_BG[content.skin] ?? [pal.primary, pal.secondary];
+    const [a, b] = content.palette ? [pal.primary, pal.secondary] : SKIN_BG[content.skin] ?? [pal.primary, pal.secondary];
     const g = ctx.createLinearGradient(0, 0, W, H);
     g.addColorStop(0, a);
     g.addColorStop(1, b);

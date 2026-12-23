@@ -19,18 +19,18 @@ export interface ColorValidationIssue {
 }
 
 export const DOMAIN_PALETTES: Record<string, WorldColorPalette> = {
-  'occ-01-medical': { primary: '#0284C7', secondary: '#0D9488', accent: '#F97316', wallTint: '#E0F2FE', floorTint: '#BAE6FD', ambientTint: '#DBEAFE' },
-  'occ-02-biz-sales-hr': { primary: '#059669', secondary: '#4F46E5', accent: '#D97706', wallTint: '#ECFDF5', floorTint: '#FDE68A', ambientTint: '#D1FAE5' },
-  'occ-03-it-cyber-ml-net': { primary: '#06B6D4', secondary: '#7C3AED', accent: '#84CC16', wallTint: '#1E293B', floorTint: '#0F172A', ambientTint: '#38BDF8' },
-  'occ-04-acc-finance': { primary: '#1D4ED8', secondary: '#15803D', accent: '#CA8A04', wallTint: '#EFF6FF', floorTint: '#BFDBFE', ambientTint: '#E0E7FF' },
-  'occ-05-mech-elec-eng': { primary: '#EA580C', secondary: '#2563EB', accent: '#10B981', wallTint: '#FFF7ED', floorTint: '#DBEAFE', ambientTint: '#FFEDD5' },
-  'occ-06-research-lab': { primary: '#0D9488', secondary: '#C026D3', accent: '#2563EB', wallTint: '#F0FDFA', floorTint: '#CCFBF1', ambientTint: '#E0F2FE' },
-  'occ-07-mfg-logistics': { primary: '#D97706', secondary: '#1E40AF', accent: '#DC2626', wallTint: '#FEF3C7', floorTint: '#CBD5E1', ambientTint: '#FDE68A' },
-  'occ-08-service-humanities': { primary: '#E11D48', secondary: '#0D9488', accent: '#D97706', wallTint: '#FFF1F2', floorTint: '#FEF3C7', ambientTint: '#FFE4E6' },
-  'occ-09-nursing': { primary: '#0369A1', secondary: '#10B981', accent: '#DB2777', wallTint: '#E0F2FE', floorTint: '#D1FAE5', ambientTint: '#E0F2FE' },
-  'occ-10-management': { primary: '#9F1239', secondary: '#1D4ED8', accent: '#B45309', wallTint: '#FDF2F8', floorTint: '#E0E7FF', ambientTint: '#FCE7F3' },
-  'occ-11-fde': { primary: '#7C3AED', secondary: '#0891B2', accent: '#EA580C', wallTint: '#F5F3FF', floorTint: '#CFFAFE', ambientTint: '#EDE9FE' },
-  custom: { primary: '#4F46E5', secondary: '#0D9488', accent: '#EA580C', wallTint: '#EEF2FF', floorTint: '#CCFBF1', ambientTint: '#E0E7FF' },
+  'occ-01-medical': { primary: '#0369A1', secondary: '#059669', accent: '#EA580C', wallTint: '#E6F4FA', floorTint: '#C7E8F4', ambientTint: '#DBEAFE' },
+  'occ-02-biz-sales-hr': { primary: '#047857', secondary: '#4338CA', accent: '#D97706', wallTint: '#EEF8F3', floorTint: '#F5E7BE', ambientTint: '#D1FAE5' },
+  'occ-03-it-cyber-ml-net': { primary: '#0891B2', secondary: '#6D28D9', accent: '#65A30D', wallTint: '#1E293B', floorTint: '#0F172A', ambientTint: '#38BDF8' },
+  'occ-04-acc-finance': { primary: '#1E40AF', secondary: '#15803D', accent: '#B45309', wallTint: '#EDF3FC', floorTint: '#CBDDF7', ambientTint: '#E0E7FF' },
+  'occ-05-mech-elec-eng': { primary: '#C2410C', secondary: '#1D4ED8', accent: '#059669', wallTint: '#FAF1E6', floorTint: '#D5E3F7', ambientTint: '#FFEDD5' },
+  'occ-06-research-lab': { primary: '#0F766E', secondary: '#1D4ED8', accent: '#C026D3', wallTint: '#ECF9F7', floorTint: '#C4EEE8', ambientTint: '#E0F2FE' },
+  'occ-07-mfg-logistics': { primary: '#B45309', secondary: '#1E3A8A', accent: '#DC2626', wallTint: '#F8EED8', floorTint: '#CBD5E1', ambientTint: '#FDE68A' },
+  'occ-08-service-humanities': { primary: '#BE123C', secondary: '#0F766E', accent: '#D97706', wallTint: '#FDF0F2', floorTint: '#F6E5C3', ambientTint: '#FFE4E6' },
+  'occ-09-nursing': { primary: '#0284C7', secondary: '#059669', accent: '#C026D3', wallTint: '#E6F4FE', floorTint: '#CBEFE0', ambientTint: '#E0F2FE' },
+  'occ-10-management': { primary: '#881337', secondary: '#1E40AF', accent: '#B45309', wallTint: '#F9EDF2', floorTint: '#D8E0F7', ambientTint: '#FCE7F3' },
+  'occ-11-fde': { primary: '#6D28D9', secondary: '#0E7490', accent: '#EA580C', wallTint: '#F2EEFE', floorTint: '#C8EDF4', ambientTint: '#EDE9FE' },
+  custom: { primary: '#4338CA', secondary: '#0F766E', accent: '#EA580C', wallTint: '#EEF2FF', floorTint: '#CCFBF1', ambientTint: '#E0E7FF' },
 };
 
 const CUSTOM_PROJECT_PALETTES: WorldColorPalette[] = [
@@ -175,7 +175,10 @@ export function validateColorPalette(world: unknown, npcs: unknown[]): ColorVali
   const secondary = checkChromatic('secondary', '#059669');
   const accent = checkChromatic('accent', '#EA580C');
 
-  if (primary && secondary && colorDistance(primary, secondary) < 55) {
+  const tonalPair = primary && secondary && accent && hueDistance(primary, secondary) < 25 &&
+    Math.abs(rgbToHsl(...hexToRgb(primary))[2] - rgbToHsl(...hexToRgb(secondary))[2]) >= 0.09 &&
+    hueDistance(primary, accent) >= 60 && hueDistance(secondary, accent) >= 60;
+  if (primary && secondary && !tonalPair && colorDistance(primary, secondary) < 55) {
     errors.push({
       path: 'world.colorPalette.secondary',
       code: 'INDISTINCT_PALETTE_COLORS',

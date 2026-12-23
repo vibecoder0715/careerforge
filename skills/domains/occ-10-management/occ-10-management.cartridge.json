@@ -14,15 +14,16 @@
       "desk_laptop",
       "boardroom_projector",
       "conference_phone",
-      "whiteboard"
+      "whiteboard",
+      "documents"
     ],
     "screenMountPropId": "boardroom_projector",
     "colorPalette": {
-      "primary": "#9F1239",
-      "secondary": "#1D4ED8",
+      "primary": "#881337",
+      "secondary": "#1E40AF",
       "accent": "#B45309",
-      "wallTint": "#FDF2F8",
-      "floorTint": "#E0E7FF",
+      "wallTint": "#F9EDF2",
+      "floorTint": "#D8E0F7",
       "ambientTint": "#FCE7F3"
     }
   },
@@ -109,7 +110,7 @@
       "glbModelId": "char_exec_01",
       "anchorId": "stakeholder_left",
       "secretRef": "KEY_NPC_FAST",
-      "systemPrompt": "You are [PERSON_1], COO. Challenge the trainee on how they will hit the $80k cap without delaying launch. Approve if they defer Mobile_DarkMode ($25k) and protect Core_API_Auth + Cloud_Failover. Max 2 sentences.",
+      "systemPrompt": "You are [PERSON_1], a razor-sharp, time-pressed COO sitting in the executive war room 10 minutes before the Friday board gate. Speak plainly and skeptically in 1 to 3 short sentences (zero buzzwords or markdown). You cannot inspect their private files—ask how they cut $20k from the $100k Q4 budget without touching launch-critical Core_API_Auth ($45k) or Cloud_Failover ($30k). Push back if they risk launch delay; support them once they propose deferring Mobile_DarkMode ($25k) to hit $75k.",
       "initialMood": "skeptical",
       "stateTriggers": [
         {
@@ -118,17 +119,7 @@
           "spokenLine": "Decisive trade-off—$75k leaves a $5k buffer and keeps launch on track. Approved."
         }
       ],
-      "scriptedFallbackTree": [
-        {
-          "intentKeyword": "darkmode",
-          "reply": "Deferring Mobile_DarkMode saves $25k with zero launch impact. Present that clearly to the board."
-        },
-        {
-          "intentKeyword": "75000",
-          "reply": "Bringing spend to $75,000 gives us a healthy $5k contingency. Lock it in Exec_Decision_Memo.md."
-        }
-      ],
-      "badgeColor": "#059669"
+      "badgeColor": "#881337"
     }
   ],
   "tasks": [

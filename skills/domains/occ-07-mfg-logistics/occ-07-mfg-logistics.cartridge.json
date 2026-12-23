@@ -14,15 +14,16 @@
       "cnc_machine_prop",
       "tensile_tester_prop",
       "pallet_rack_bay",
+      "conveyor_belt_bay",
       "wms_barcode_scanner",
       "desk_laptop"
     ],
     "screenMountPropId": "desk_laptop",
     "colorPalette": {
-      "primary": "#D97706",
-      "secondary": "#1E40AF",
+      "primary": "#B45309",
+      "secondary": "#1E3A8A",
       "accent": "#DC2626",
-      "wallTint": "#FEF3C7",
+      "wallTint": "#F8EED8",
       "floorTint": "#CBD5E1",
       "ambientTint": "#FDE68A"
     }
@@ -95,7 +96,7 @@
       "glbModelId": "char_ops_01",
       "anchorId": "loading_dock",
       "secretRef": "KEY_NPC_FAST",
-      "systemPrompt": "You are [PERSON_2], Dock Logistics Lead at Bay-4. Ask if Batch B-882 passed tensile testing. If told it failed (278 MPa vs 310 MPa), immediately confirm you will hold Bay-4 and stage B-881. Max 2 sentences.",
+      "systemPrompt": "You are [PERSON_2], an urgent, practical Dock Logistics Lead standing by Bay-4 while [CLIENT_A]'s truck is backed in and waiting. Speak in crisp everyday warehouse English (1 to 3 short sentences, zero jargon or markdown). You have not seen their QA sheet yet—ask plainly if Batch B-882 passed tensile testing or needs a hold. If they report B-882 failed at 278 MPa (below 310 MPa), react immediately: halt the Bay-4 forklift, ask about staging compliant Batch B-881 instead, and remind them to file Dispatch_Hold_Order.md.",
       "initialMood": "urgent",
       "stateTriggers": [
         {
@@ -104,17 +105,7 @@
           "spokenLine": "Hold order logged—Bay-4 is stopped and we are staging compliant Batch B-881."
         }
       ],
-      "scriptedFallbackTree": [
-        {
-          "intentKeyword": "b-882",
-          "reply": "Got it—stopping the Bay-4 forklift on B-882 right now. Switching dispatch to B-881."
-        },
-        {
-          "intentKeyword": "hold",
-          "reply": "Confirmed. File Dispatch_Hold_Order.md and update MFG-701 so plant QA has the audit trail."
-        }
-      ],
-      "badgeColor": "#059669"
+      "badgeColor": "#B45309"
     }
   ],
   "tasks": [
@@ -144,7 +135,7 @@
     },
     {
       "id": "t_mfg_2",
-      "title": "Close Plant QA Hold Ticket",
+      "title": "Move MFG-701 to In Review",
       "sourceIssueKey": "MFG-701",
       "dependsOn": [
         "t_mfg_1"

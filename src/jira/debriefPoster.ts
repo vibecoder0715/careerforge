@@ -18,7 +18,7 @@ export interface Scorecard {
   strengths: string[];
   coaching: string[];
   debrief: string;
-  layer2Source: 'llm' | 'deterministic_fallback';
+  layer2Source: 'llm' | 'zero_activity';
   model?: string;
   createdAt: number;
   /** Trainee who played the attempt; only they may publish it. */
@@ -58,7 +58,7 @@ export function buildScorecardAdf(sc: Scorecard): Adf {
         content: [row(['Task', 'Weight', 'Result', 'Evidence'], true), ...sc.layer1.perTask.map((r) => row([clean(r.title), String(r.weight), r.passed ? 'Passed' : 'Not yet', clean(r.evidence)]))],
       },
       para(t(`Deterministic score: ${sc.layer1.deterministicScore}/100`)),
-      { type: 'heading', attrs: { level: 4 }, content: [t(`Layer 2 — Competency rubric (${sc.layer2Source === 'llm' ? 'AI evaluator' : 'deterministic fallback'})`)] },
+      { type: 'heading', attrs: { level: 4 }, content: [t(`Layer 2 — Competency rubric (${sc.layer2Source === 'llm' ? 'AI evaluator' : 'no activity recorded'})`)] },
       { type: 'table', attrs: { isNumberColumnEnabled: false, layout: 'default' }, content: [row(['Competency', 'Weight', 'Score', 'Why'], true), ...sc.competencies.map((c) => row([clean(c.name), String(c.weight), String(c.score), clean(c.rationale)]))] },
       { type: 'heading', attrs: { level: 4 }, content: [t('Strengths')] },
       bullets(sc.strengths.map(clean)),

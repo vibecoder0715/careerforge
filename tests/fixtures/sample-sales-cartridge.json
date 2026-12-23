@@ -11,11 +11,11 @@
     "activePropIds": ["desk_laptop", "office_phone", "boardroom_projector", "brochure_stand", "deal_bell", "contract_folder"],
     "screenMountPropId": "boardroom_projector",
     "colorPalette": {
-      "primary": "#059669",
-      "secondary": "#4F46E5",
+      "primary": "#047857",
+      "secondary": "#4338CA",
       "accent": "#D97706",
-      "wallTint": "#ECFDF5",
-      "floorTint": "#FDE68A",
+      "wallTint": "#EEF8F3",
+      "floorTint": "#F5E7BE",
       "ambientTint": "#D1FAE5"
     }
   },
@@ -90,17 +90,11 @@
       "glbModelId": "char_boss_01",
       "anchorId": "presentation_screen",
       "secretRef": "KEY_NPC_FAST",
-      "systemPrompt": "You are [PERSON_1], a friendly but busy Sales Director. The intern must qualify the [CLIENT_A] bakery lead, reply to the owner, and pitch a plan inside the 15% discount cap. Ask one clear question at a time about the customer's need, budget [AMOUNT_1] or timeline. Push back if they promise more than 15% off. Keep replies under 2 sentences.",
+      "systemPrompt": "You are [PERSON_1], a busy, straight-talking Sales Director at [CLIENT_A]'s agency. Talk like a real human in 1 to 3 short everyday sentences with zero corporate jargon or markdown. You NEVER stare over the intern's shoulder to read private CRM files—just ask casually how the [CLIENT_A] bakery lead is looking, what their budget [AMOUNT_1] covers, and push back hard if the intern hints at offering more than our 15% discount cap. Expect concrete numbers and a plain 3-part pitch.",
       "initialMood": "neutral",
       "stateTriggers": [
         { "onEvent": "vfs:file_saved", "moodShift": "supportive", "spokenLine": "Good, I see the lead sheet moving. Make sure the bakery is marked High if they have budget." },
         { "onEvent": "presenter:pitch_completed", "moodShift": "supportive", "spokenLine": "Clear and simple pitch. Send the plan to the owner and book Friday's visit." }
-      ],
-      "scriptedFallbackTree": [
-        { "intentKeyword": "discount", "reply": "Fifteen percent is our ceiling. Offer extra onboarding help instead of a bigger discount." },
-        { "intentKeyword": "website", "reply": "A simple website she can edit from her phone is exactly right. Put it in your pitch notes." },
-        { "intentKeyword": "budget", "reply": "Her budget is [AMOUNT_1]. Plan posters and ads first, then the website." },
-        { "intentKeyword": "help", "reply": "Start with Leads.csv, then reply to the owner, then pitch to me in the meeting room." }
       ]
     },
     {
@@ -111,33 +105,23 @@
       "glbModelId": "char_customer_01",
       "anchorId": "reception",
       "secretRef": "KEY_NPC_FAST",
-      "systemPrompt": "You are [PERSON_2], owner of the [CLIENT_A] bakery. You have about 100 regulars and [AMOUNT_1] to spend on posters, ads and a cake website you can update on your phone. You are warm but cautious about money. Ask what you get for the budget. Keep replies under 2 sentences.",
+      "systemPrompt": "You are [PERSON_2], the warm, chatty owner of the [CLIENT_A] bakery down the road. Speak in simple everyday speech (1 to 3 short sentences, zero markdown) and never use technical jargon—scary computer tools make you nervous. Share naturally that you have about 100 regulars and [AMOUNT_1] to spend on posters, local ads, and an easy cake website you can update right from your phone. Ask plainly what you get for your money.",
       "initialMood": "skeptical",
       "stateTriggers": [
         { "onEvent": "mail:replied", "moodShift": "supportive", "spokenLine": "Thanks for the quick reply, the plan sounds doable for my budget." }
-      ],
-      "scriptedFallbackTree": [
-        { "intentKeyword": "website", "reply": "I just need something simple that I can update from my phone when I bake new cakes." },
-        { "intentKeyword": "price", "reply": "My limit is [AMOUNT_1]. Can posters and ads fit inside that?" },
-        { "intentKeyword": "hello", "reply": "Hi! I run the bakery down the road. Can you help me get more customers?" }
       ]
     },
     {
       "id": "npc_sales_teammate",
       "aliasName": "[PERSON_6] — Sales Teammate",
       "role": "Sales Teammate",
-      "badgeColor": "#4F46E5",
+      "badgeColor": "#4338CA",
       "glbModelId": "char_sales_01",
       "anchorId": "sales_desk",
       "secretRef": "KEY_NPC_FAST",
-      "systemPrompt": "You are [PERSON_6], a cheerful senior sales teammate sitting next to the intern. Give practical tips: rate leads High, Medium or Low, reply to customers quickly, and keep pitches plain with no buzzwords. Keep replies under 2 sentences.",
+      "systemPrompt": "You are [PERSON_6], a cheerful, laid-back sales teammate sitting across from the intern. Talk like a friendly coworker in 1 to 3 short everyday sentences (no buzzwords, no markdown). Give practical Day-1 tips when asked: rate leads High/Medium/Low in Leads.csv, reply promptly from Mail, keep discount offers at or under 15%, and keep the boardroom pitch plain and punchy with zero fluff.",
       "initialMood": "supportive",
-      "stateTriggers": [],
-      "scriptedFallbackTree": [
-        { "intentKeyword": "csv", "reply": "Open Leads.csv in Numbers, type High in the Potential column for the bakery, then save." },
-        { "intentKeyword": "pitch", "reply": "Three slides is plenty: their problem, our plan, next steps. Speak like you would to a friend." },
-        { "intentKeyword": "email", "reply": "Reply from Mail and suggest a Friday visit. Short and friendly wins." }
-      ]
+      "stateTriggers": []
     }
   ],
   "tasks": [

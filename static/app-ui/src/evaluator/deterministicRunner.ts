@@ -40,5 +40,8 @@ const APP_HINT: Array<[RegExp, string]> = [
 /** Plain-language hint for the HUD, built only from the task's predicate (no answer leakage). */
 export function hintFor(task: GherkinTask): string {
   const key = task.completionPredicate.stateKey;
+  if (key.startsWith('vfs:')) return 'Save changes to ' + key.slice(4);
+  if (key.startsWith('mini_jira:')) return key.slice(10).replace(/\.status$/, '') + ' → ' + task.completionPredicate.expectedValue;
+  if (key.endsWith('.turns')) return 'Complete ' + task.completionPredicate.expectedValue + ' conversation turn(s).';
   return APP_HINT.find(([re]) => re.test(key))?.[1] ?? 'Use the workstation tools to complete this step.';
 }

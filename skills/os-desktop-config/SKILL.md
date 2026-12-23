@@ -14,6 +14,7 @@ The desktop OS is prebuilt. You never write OS code. You only configure `osProfi
 | :--- | :--- |
 | `skin` | `windows`, `macos` or `ubuntu` |
 | `hostname` | short lowercase host, e.g. `fin-win-02` |
+| `initialOpenApp` | Optional enabled app to open on desktop entry. Match the first task. |
 | `enabledApps` | subset of `mail`, `explorer`, `docs`, `sheet`, `mini_jira`, `terminal`, `phone`, `presenter` |
 | `vfsFiles[]` | `path` starts with `/`; `mimeType` is `text/markdown`, `text/csv`, `application/json` or `text/plain`; `content` max 4000 chars; `editable` boolean |
 | `seedEmails[]` | `id`, `from` (typed alias), `subject`, `body` (max 1500), optional `attachmentPath` (must be a declared VFS path), `unread` |
@@ -29,3 +30,5 @@ The desktop OS is prebuilt. You never write OS code. You only configure `osProfi
 5. Use typed aliases (`[PERSON_1]`, `[CLIENT_A]`) in every name field. Never write real names, emails or IPs.
 
 Stage the profile with `configure-os-profile` (`draftId` + `osConfigJson`). It returns the same batched error format as `finalize-and-verify`.
+
+Check every VFS contains target against seed text. Prefer a decision or new text the trainee must add. A prefilled heading alone earns no credit.

@@ -123,7 +123,7 @@ function WalkthroughOverlay({ onClose, onStartTour }: { onClose: () => void; onS
         <Section title="The five views">
           <Item name="Intake">Pick a Jira project and issues. Add SOP files, a Canva or PowerPoint link, or describe the job by voice. Answer up to four short questions, then build.</Item>
           <Item name="Privacy & Tokens">Raw text on the left is visible only to you. The right side is exactly what any AI receives. The meter shows how many tokens the compact Workflow IR saves.</Item>
-          <Item name="Execution Feed">Every MCP tool call, loaded skill and verifier run, live. The five gates are schema, assets and secret references, a zero-PII re-scan, the task graph, and one Brain-to-3D probe.</Item>
+          <Item name="Execution Feed">Track skills, workflow coverage and verification by draft.</Item>
           <Item name="Catalog & Vault">Store API keys by name. The AI only ever sees the variable name and its traits. Copy the MCP config for your agent, and browse the available rooms, characters, props and OS skins.</Item>
           <Item name="Simulations">Play any simulation built from your Jira work. Walk with WASD, press T near a colleague to talk and F at a desk to use the computer. End Shift scores the attempt.</Item>
         </Section>
@@ -133,12 +133,12 @@ function WalkthroughOverlay({ onClose, onStartTour }: { onClose: () => void; onS
         </Section>
 
         <Section title="Zero-exposure secret vault">
-          <p>Keys live in Forge encrypted storage or encrypted Forge variables and are used only by the backend. KEY_1 drives colleague dialogue and KEY_2 grades attempts. If one hits a rate limit, the other takes over. Without any key, colleagues answer from their scripted reply trees and grading uses the deterministic task checks.</p>
+          <p>Keys live in Forge encrypted storage or encrypted Forge variables and are used only by the backend. KEY_1 drives colleague dialogue and KEY_2 grades attempts. If one hits a rate limit, the other takes over. Colleague dialogue and Layer-2 grading run strictly through live AI brains; without a configured AI key, CareerForge reports the missing key instead of returning scripted replies or synthetic scores.</p>
         </Section>
 
         <Section title="Two ways to build">
           <Item name="Path A, inside Jira">Pick Jira issues on Intake, answer the questions and press Build simulation. The built-in compiler and all five gates run in Forge.</Item>
-          <Item name="Path B, your own agent">Connect Kiro, Claude Code, Cursor or Antigravity to the MCP URL on Catalog &amp; Vault, give it skills/intake-router/SKILL.md, and paste the build prompt. Watch it work in Execution Feed, then refresh Simulations.</Item>
+          <Item name="Path B, your own agent">Open Catalog &amp; Vault. Copy the config, sign in and try the example. Choose web, localhost or Forge. Follow the draft in Execution Feed.</Item>
         </Section>
 
         <Section title="How scoring works">

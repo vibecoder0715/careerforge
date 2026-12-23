@@ -28,7 +28,7 @@ export const GherkinTaskSchema = z.object({
   id: z.string().min(1).max(60),
   title: z.string().max(100),
   sourceIssueKey: z.string().max(32).optional(),
-  dependsOn: z.array(z.string().max(60)).max(12).default([]),
+  dependsOn: z.array(z.string().max(60)).max(36).default([]),
   parallelSafe: z.boolean().default(false),
   gherkin: z.object({
     given: z.string().min(3),
@@ -52,6 +52,7 @@ export const GherkinTaskSchema = z.object({
 export const OSProfileSchema = z.object({
   skin: z.enum(OS_SKINS),
   hostname: z.string().max(40).default('workstation-01'),
+  initialOpenApp: z.enum(OS_APPS).optional(),
   enabledApps: z.array(z.enum(OS_APPS)).min(1).max(8),
   vfsFiles: z.array(
     z.object({
@@ -60,7 +61,7 @@ export const OSProfileSchema = z.object({
       content: z.string().max(4000),
       editable: z.boolean().default(true),
     }),
-  ).max(20),
+  ).max(40),
   seedEmails: z.array(
     z.object({
       id: z.string().min(1).max(60),
@@ -70,7 +71,7 @@ export const OSProfileSchema = z.object({
       attachmentPath: z.string().max(160).optional(),
       unread: z.boolean().default(true),
     }),
-  ).max(20),
+  ).max(32),
   seedMiniJiraTickets: z.array(
     z.object({
       key: z.string().min(1).max(32),
@@ -79,7 +80,7 @@ export const OSProfileSchema = z.object({
       priority: z.enum(['Low', 'Medium', 'High', 'Critical']),
       description: z.string().max(1200),
     }),
-  ).max(20),
+  ).max(36),
   phoneAlerts: z.array(
     z.object({
       id: z.string().min(1).max(60),
@@ -129,7 +130,10 @@ export const InobCharacterSchema = z.object({
   /** Voice key (elevenlabs). Browser speech is the last fallback. */
   ttsSecretRef: z.string().max(41).optional(),
   ttsFallbackSecretRefs: z.array(z.string().max(41)).max(2).optional(),
-  systemPrompt: z.string().max(900),
+  systemPrompt: z
+    .string()
+    .min(80, 'Character systemPrompt must include substantive persona traits, domain rules, and boundaries (at least 80 characters)')
+    .max(2400),
   initialMood: z.enum(MOODS),
   stateTriggers: z.array(
     z.object({
@@ -145,8 +149,8 @@ export const InobCharacterSchema = z.object({
         reply: z.string().max(300),
       }),
     )
-    .min(2)
-    .max(20),
+    .max(20)
+    .optional(),
 });
 
 export const SimulationCartridgeSchema = z.object({
@@ -159,14 +163,20 @@ export const SimulationCartridgeSchema = z.object({
   sourceIssueKeys: z.array(z.string().max(32)).max(50),
   world: z.object({
     roomGlbId: z.string().max(80),
-    activePropIds: z.array(z.string().max(80)).max(16),
+    activePropIds: z.array(z.string().max(80)).max(32),
+    propLayout: z.array(z.object({
+      id: z.string().min(1).max(80),
+      position: z.tuple([z.number().min(-30).max(30), z.number().min(0).max(6), z.number().min(-30).max(30)]),
+      rotationY: z.number().min(-6.284).max(6.284).optional(),
+      scale: z.number().min(0.15).max(3).optional(),
+    })).max(32).optional(),
     // finalize-and-verify fills a missing value with the first active prop that has a screen.
     screenMountPropId: z.string().max(80).default('meeting_screen'),
     colorPalette: WorldColorPaletteSchema,
   }),
   osProfile: OSProfileSchema,
   inobCharacters: z.array(InobCharacterSchema).min(1).max(6),
-  tasks: z.array(GherkinTaskSchema).min(2).max(12),
+  tasks: z.array(GherkinTaskSchema).min(2).max(36),
   evaluatorConfig: z.object({
     secretRef: z.string().max(41),
     fallbackSecretRefs: z.array(z.string().max(41)).max(3).optional(),

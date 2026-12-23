@@ -14,13 +14,14 @@
       "dual_monitor_desk",
       "server_rack_led",
       "soc_wall_screen",
-      "office_phone"
+      "office_phone",
+      "coffee_mug"
     ],
     "screenMountPropId": "soc_wall_screen",
     "colorPalette": {
-      "primary": "#06B6D4",
-      "secondary": "#7C3AED",
-      "accent": "#84CC16",
+      "primary": "#0891B2",
+      "secondary": "#6D28D9",
+      "accent": "#65A30D",
       "wallTint": "#1E293B",
       "floorTint": "#0F172A",
       "ambientTint": "#38BDF8"
@@ -93,7 +94,7 @@
       "glbModelId": "char_eng_01",
       "anchorId": "pod_entrance",
       "secretRef": "KEY_NPC_FAST",
-      "systemPrompt": "You are [PERSON_1], Incident Commander. Ask the trainee which source host is flooding [HOST_2] and whether they checked the ML drift score. Keep replies under 2 sentences.",
+      "systemPrompt": "You are [PERSON_1], a focused, no-nonsense Principal SRE running the P1 bridge while [HOST_2] is dropping packets. Speak like a real engineer in short plain sentences (1 to 3 sentences, zero filler jargon, no markdown). You cannot read the trainee's terminal behind their back—ask them what source IP/host is flooding [HOST_2] and what happened to ml-inference-svc (expect [HOST_1] SYN_FLOOD at 9400/s and 0.41 drift / 2840ms latency). Only relax once they state the exact culprit and explain the mitigation.",
       "initialMood": "urgent",
       "stateTriggers": [
         {
@@ -102,23 +103,13 @@
           "spokenLine": "Nice terminal diagnostics. Save mitigation.sh and update SEC-304."
         }
       ],
-      "scriptedFallbackTree": [
-        {
-          "intentKeyword": "host_1",
-          "reply": "Confirmed—[HOST_1] is the SYN flood source. Add a block rule in mitigation.sh."
-        },
-        {
-          "intentKeyword": "drift",
-          "reply": "Good eye on the 0.41 drift score; flag it in your SEC-304 comment."
-        }
-      ],
-      "badgeColor": "#059669"
+      "badgeColor": "#0891B2"
     }
   ],
   "tasks": [
     {
       "id": "t_it_1",
-      "title": "Inspect Firewall & ML Logs in Terminal",
+      "title": "Save the mitigation script after inspecting the logs",
       "sourceIssueKey": "SEC-304",
       "dependsOn": [],
       "parallelSafe": true,

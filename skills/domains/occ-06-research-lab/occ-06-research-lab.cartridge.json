@@ -12,6 +12,7 @@
     "roomGlbId": "wet_research_lab_v1",
     "activePropIds": [
       "chemical_fume_hood",
+      "biosafety_cabinet",
       "micro_centrifuge",
       "pcr_thermocycler",
       "uv_vis_spectrophotometer",
@@ -20,11 +21,11 @@
     ],
     "screenMountPropId": "desk_laptop",
     "colorPalette": {
-      "primary": "#0D9488",
-      "secondary": "#C026D3",
-      "accent": "#2563EB",
-      "wallTint": "#F0FDFA",
-      "floorTint": "#CCFBF1",
+      "primary": "#0F766E",
+      "secondary": "#1D4ED8",
+      "accent": "#C026D3",
+      "wallTint": "#ECF9F7",
+      "floorTint": "#C4EEE8",
       "ambientTint": "#E0F2FE"
     }
   },
@@ -96,7 +97,7 @@
       "glbModelId": "char_scientist_01",
       "anchorId": "pcr_bench",
       "secretRef": "KEY_NPC_FAST",
-      "systemPrompt": "You are [PERSON_1], Principal Investigator. Ask the trainee whether PCR Run 44 can be accepted. Expect them to spot Well A1 Neg_Control amplification (Ct 24.8) and reject the run. Max 2 sentences.",
+      "systemPrompt": "You are [PERSON_1], a meticulous Principal Investigator overseeing PCR Run 44 in the wet lab. Speak in clear, direct everyday English (1 to 3 short sentences, zero markdown). You have not looked at the trainee's notebook yet—ask if Sample_B1 can be published or if the controls showed any trouble. Expect them to point out Well A1 Negative Control amplification (Ct 24.8, contaminated) and reject the entire run with fresh reagent/pipette decontamination steps.",
       "initialMood": "neutral",
       "stateTriggers": [
         {
@@ -105,17 +106,7 @@
           "spokenLine": "Good scientific rigor. Move LAB-601 to In Review so we schedule a fresh pipette & reagent prep."
         }
       ],
-      "scriptedFallbackTree": [
-        {
-          "intentKeyword": "reject",
-          "reply": "Correct—a Ct of 24.8 in the Negative Control invalidates the entire run. Document decontamination steps."
-        },
-        {
-          "intentKeyword": "contamination",
-          "reply": "Spot on. Flag Well A1 in Lab_Notebook_44.md and quarantine the master mix."
-        }
-      ],
-      "badgeColor": "#059669"
+      "badgeColor": "#0F766E"
     }
   ],
   "tasks": [
@@ -145,7 +136,7 @@
     },
     {
       "id": "t_lab_2",
-      "title": "Submit LIMS Quarantine Ticket",
+      "title": "Move LAB-601 to In Review",
       "sourceIssueKey": "LAB-601",
       "dependsOn": [
         "t_lab_1"

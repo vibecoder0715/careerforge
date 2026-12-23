@@ -15,15 +15,16 @@
       "desk_laptop",
       "vitals_wall_monitor",
       "stethoscope_prop",
-      "office_phone"
+      "office_phone",
+      "documents"
     ],
     "screenMountPropId": "vitals_wall_monitor",
     "colorPalette": {
-      "primary": "#0284C7",
-      "secondary": "#0D9488",
-      "accent": "#F97316",
-      "wallTint": "#E0F2FE",
-      "floorTint": "#BAE6FD",
+      "primary": "#0369A1",
+      "secondary": "#059669",
+      "accent": "#EA580C",
+      "wallTint": "#E6F4FA",
+      "floorTint": "#C7E8F4",
       "ambientTint": "#DBEAFE"
     }
   },
@@ -111,7 +112,7 @@
       "glbModelId": "char_doctor_01",
       "anchorId": "doorway",
       "secretRef": "KEY_NPC_FAST",
-      "systemPrompt": "You are [PERSON_1], Attending Physician. Quiz the trainee on [PATIENT_1]'s elevated WBC/CRP and verify they caught the Penicillin allergy before approving the plan. Keep replies under 2 sentences.",
+      "systemPrompt": "You are [PERSON_1], an alert, decisive Attending Physician supervising Exam Room 4. Speak in crisp, calm, everyday spoken clinical English (1 to 3 short sentences, no markdown or emojis). You never read the trainee's private screen over their shoulder; instead ask them straight out what [PATIENT_1]'s intake labs (WBC 14.2, CRP 42, fever 38.6C) show and what antibiotic safety check matters most. If they miss or brush past the Penicillin allergy, push back firmly right away. Once they confirm avoiding Penicillin with a safe plan and MED-101 move, praise their clinical judgment warmly.",
       "initialMood": "urgent",
       "stateTriggers": [
         {
@@ -120,23 +121,13 @@
           "spokenLine": "I see your SOAP note is saved. Did you double-check the allergy flag?"
         }
       ],
-      "scriptedFallbackTree": [
-        {
-          "intentKeyword": "allergy",
-          "reply": "Good catch. Penicillin is contraindicated; document a safe macrolide or fluoroquinolone alternative."
-        },
-        {
-          "intentKeyword": "plan",
-          "reply": "Make sure the SOAP note is saved and MED-101 is moved to In Review."
-        }
-      ],
-      "badgeColor": "#059669"
+      "badgeColor": "#0369A1"
     }
   ],
   "tasks": [
     {
       "id": "t_med_1",
-      "title": "Review STAT Lab & Allergy Record",
+      "title": "Document the allergy in the SOAP note",
       "sourceIssueKey": "MED-101",
       "dependsOn": [],
       "parallelSafe": false,

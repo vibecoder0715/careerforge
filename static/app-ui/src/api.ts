@@ -1,8 +1,8 @@
 import { localBackend } from './localBackend';
 
 // Forge bridge wrapper. Inside Jira every call goes to the main-resolver (keys and PII maps stay
-// server-side). Outside Jira (vite preview, a future standalone player) a local deterministic
-// backend plays the bundled cartridges with scripted NPCs.
+// server-side). Outside Jira (`npm run play -- local` or `forge`, or static preview) localBackend
+// connects to the selected live AI backend (zero scripted colleague replies or synthetic grading).
 // @forge/bridge is loaded lazily: it throws at import time when no Custom UI bridge exists.
 
 export const inForge = typeof window !== 'undefined' && typeof (window as unknown as { __bridge?: unknown }).__bridge !== 'undefined';

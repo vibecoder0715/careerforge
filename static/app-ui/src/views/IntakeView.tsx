@@ -125,7 +125,19 @@ export function IntakeView({ state, refresh, navigate, scrub, setScrub, onPlay }
       afterScrub(await call<ScrubView>('runScrubPreview', { projectKey: projectKey || undefined, issueKeys: picked.join(','), supplementalText }));
     });
   const copyPrompt = async () => {
-    const text = mcpBuildPrompt({ mcpUrl: state.mcp.url, projectKey: projectKey || state.projectKey, issueKeys: picked, draftId: scrub?.draftId ?? state.latestDraftId, layman });
+    // Uploaded SOP text stays server-side. Re-scrub before copying to avoid a stale selection.
+    let draftId: string | undefined;
+    if (inForge && (projectKey || picked.length) && (supplementalText || scrub)) {
+      try {
+        const current = await call<ScrubView>('runScrubPreview', { projectKey: projectKey || undefined, issueKeys: picked.join(','), supplementalText });
+        afterScrub(current);
+        draftId = current.draftId;
+      } catch (error) {
+        setMsg({ kind: 'error', text: (error as Error).message });
+        return;
+      }
+    }
+    const text = mcpBuildPrompt({ mcpUrl: state.mcp.url, projectKey: projectKey || state.projectKey, issueKeys: picked, draftId, layman: draftId ? undefined : layman });
     await copyText(text);
     setPromptModal(text);
   };
@@ -174,14 +186,14 @@ export function IntakeView({ state, refresh, navigate, scrub, setScrub, onPlay }
 
   // 4-item sufficiency checklist (skills/intake-router): Role, OS skin, >=3 Gherkin tasks, >=1 colleague.
   const ir = scrub?.workflowIR;
-  const workSteps = ir ? ir.steps.filter((s) => !/epic/i.test(s.type ?? '')).length || ir.steps.length : 0;
-  const plannedTasks = Math.min(workSteps, 6) + 1 + (includePitch || (embedUrl && embedOk) ? 1 : 0);
+  const workSteps = ir ? ir.steps.filter((s) => !/epic/i.test(s.type ?? '')).length : 0;
+  const plannedTasks = workSteps + 1 + (domainPack && domainPack !== 'custom' ? 2 : 0) + (includePitch || (embedUrl && embedOk) ? 1 : 0);
   const people = ir ? ir.stakeholders.filter((s) => s.startsWith('[PERSON_')).length : 0;
   const checklist = ir
     ? [
         { id: 'role', ok: !!roleTitle.trim(), label: 'Role', detail: roleTitle.trim() || 'Missing' },
         { id: 'skin', ok: !!skin, label: 'OS skin', detail: skin ? SKINS.find((s) => s.id === skin)!.title : 'Not chosen yet' },
-        { id: 'tasks', ok: workSteps >= 2 && plannedTasks >= 3, label: '3+ Gherkin tasks', detail: `${plannedTasks} planned from ${workSteps} Jira steps` },
+        { id: 'tasks', ok: workSteps >= 1 && plannedTasks >= 2, label: 'Playable tasks', detail: `${plannedTasks} planned from ${workSteps} Jira steps` },
         { id: 'people', ok: people > 0 || !!leadRole.trim(), label: '1+ colleague', detail: people > 0 ? `${people} aliased stakeholder${people === 1 ? '' : 's'}` : leadRole.trim() || 'No stakeholder found' },
       ]
     : [];
@@ -193,7 +205,7 @@ export function IntakeView({ state, refresh, navigate, scrub, setScrub, onPlay }
       const res = await call<FinalizeResult>('quickCompile', { draftId: scrub.draftId, domainPack, skin, roleTitle: roleTitle.trim(), embedUrl: embedUrl.trim() || undefined, includePitch, leadRole: leadRole.trim() || undefined });
       setCompiled(res);
       refresh();
-      if (res.status === 'PASS') setMsg({ kind: 'ok', text: 'All 5 verification gates passed. Your simulation is ready to play.' });
+      if (res.status === 'PASS') setMsg({ kind: 'ok', text: 'Verified. Ready to play.' });
       else setMsg({ kind: 'error', text: `Verification found ${res.errorCount} problem(s). Details are below and in the Execution Feed.` });
     });
 
@@ -207,21 +219,22 @@ export function IntakeView({ state, refresh, navigate, scrub, setScrub, onPlay }
           <br />
           safe 3D simulations.
         </h1>
-        <p className="hero-motto">Forge any career simulations, for businesses.</p>
+
         <div className="hero-actions">
           <button type="button" className="btn-clay pill-primary" id="run-scrub" onClick={runScrub} disabled={!!busy}>
             <ShieldCheck size={15} />
-            <span>{busy === 'scrub' ? 'Scrubbing…' : 'Run PII Scrub & Extract'}</span>
+            <span>{busy === 'scrub' ? 'Scrubbing…' : 'Scrub Jira data'}</span>
             <ArrowRight size={15} />
           </button>
           <button type="button" className="btn-outlined pill-secondary" id="copy-mcp-prompt" onClick={copyPrompt}>
             <Copy size={16} color="var(--text-primary)" />
-            <span>Copy MCP Build Prompt</span>
+            <span>Copy build prompt</span>
           </button>
         </div>
-        {!inForge && <p className="hero-note">Preview mode: Jira, the PII scrubber, and the simulation compiler run inside Atlassian Jira.</p>}
+        <button className="btn-text" onClick={() => navigate('vault')}>MCP setup &amp; sample prompt <ArrowRight size={14} /></button>
+        {!inForge && <p className="hero-note">Open Jira to build from issues.</p>}
         <button type="button" className="hero-scroll btn-text" onClick={() => document.getElementById('jira-picker')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
-          Pick your Jira project and issues below <ChevronDown size={14} />
+          Choose issues <ChevronDown size={14} />
         </button>
       </div>
       </div>
@@ -363,9 +376,9 @@ export function IntakeView({ state, refresh, navigate, scrub, setScrub, onPlay }
                   <input id="lead-role" className="input" style={{ width: '100%' }} value={leadRole} onChange={(e) => setLeadRole(e.target.value.slice(0, 40))} placeholder="Team Lead" />
                 </div>
               )}
-              {workSteps < 2 && (
+              {workSteps < 1 && (
                 <div className="clarify-card">
-                  <span className="clarify-q">Only {workSteps} Jira step found. Select at least two issues (stories or tasks), or add an SOP, then scrub again.</span>
+                  <span className="clarify-q">Select a story or task and scrub again.</span>
                 </div>
               )}
               <div className="clarify-card two-col">
@@ -430,7 +443,7 @@ export function IntakeView({ state, refresh, navigate, scrub, setScrub, onPlay }
       {promptModal && (
         <Modal
           id="prompt-guide"
-          title="MCP build prompt copied"
+          title="MCP build prompt"
           onClose={() => setPromptModal(null)}
           wide
           actions={
@@ -445,11 +458,11 @@ export function IntakeView({ state, refresh, navigate, scrub, setScrub, onPlay }
           }
         >
           <ol style={{ paddingLeft: 18, fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.7 }}>
-            <li>Connect your agent to {state.mcp.url} (Catalog &amp; Vault shows the exact config).</li>
-            <li>Paste the prompt and send it. The agent only receives aliased context and variable names.</li>
-            <li>Watch each tool call and the 5 verification gates in Execution Feed.</li>
+            <li>Connect your agent in Catalog &amp; Vault.</li>
+            <li>Paste the prompt. Choose web, localhost or Forge.</li>
+            <li>Track progress in Execution Feed.</li>
           </ol>
-          <details>
+          <details open>
             <summary style={{ fontSize: 12 }}>Show prompt</summary>
             <div className="prompt-box">{promptModal}</div>
           </details>

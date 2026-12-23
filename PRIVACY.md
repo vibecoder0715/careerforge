@@ -49,3 +49,7 @@ Any data sent to a BYOK provider is governed by your organization's agreement an
 ## 7. Contact
 
 For questions, bug reports, or privacy inquiries regarding CareerForge, please contact **Tan Wee Sheng** via GitHub Issues: https://github.com/vibecoder0715/careerforge/issues.
+
+## Portable practice files
+
+Web and localhost builds return the verified simulation to the requesting assistant. Forge builds can opt into the same export. Files can contain business context, aliased names, issue keys, grading criteria and variable names. Review exports before sharing and keep them out of public repositories. Local imports stay in page memory. Practice scores are computed in the browser.

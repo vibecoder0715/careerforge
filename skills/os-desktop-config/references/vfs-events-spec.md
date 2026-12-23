@@ -56,3 +56,5 @@ A task passes Layer 1 when its predicate passes, its `triggerEvent` was observed
 
 ## Terminal commands
 `help`, `ls`, `cd`, `pwd`, `cat`, `head`, `tail`, `grep [-i] [-n]`, `wc`, `echo ... [> | >> file]`, `curl <url>` (mock), `run-check`, `whoami`, `hostname`, `date`, `history`, `clear`. Unknown commands exit with code 127.
+
+Use `inob:dialogue_turn` with `inob:<npcId>.turns` and `gte 1` to register a completed conversation. Count actual exchanges, never automatic greetings or mood. Use `presenter:pitch_completed` with `presenter:completed equals true` for a submitted pitch. Identify the exact file, message, ticket status or reviewer in the title. Keep Gherkin, trigger and predicate consistent. Evidence captured early receives credit when its prerequisites pass.

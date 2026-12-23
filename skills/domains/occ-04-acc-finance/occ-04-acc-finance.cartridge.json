@@ -12,16 +12,18 @@
     "roomGlbId": "finance_office_v1",
     "activePropIds": [
       "desk_laptop",
-      "dual_monitor_desk",
-      "office_phone"
+      "office_phone",
+      "documents",
+      "contract_folder",
+      "coffee_mug"
     ],
-    "screenMountPropId": "dual_monitor_desk",
+    "screenMountPropId": "desk_laptop",
     "colorPalette": {
-      "primary": "#1D4ED8",
+      "primary": "#1E40AF",
       "secondary": "#15803D",
-      "accent": "#CA8A04",
-      "wallTint": "#EFF6FF",
-      "floorTint": "#BFDBFE",
+      "accent": "#B45309",
+      "wallTint": "#EDF3FC",
+      "floorTint": "#CBDDF7",
       "ambientTint": "#E0E7FF"
     }
   },
@@ -93,7 +95,7 @@
       "glbModelId": "char_exec_01",
       "anchorId": "audit_table",
       "secretRef": "KEY_NPC_FAST",
-      "systemPrompt": "You are [PERSON_1], Financial Controller. Verify whether the trainee caught the 3600 transposition variance (18400 vs 14800) on INV-902 and documented an adjusting journal entry. Max 2 sentences.",
+      "systemPrompt": "You are [PERSON_1], a thorough, detail-minded Financial Controller preparing for external auditors at month-end close. Speak plainly and directly in 1 to 3 short everyday sentences with zero markdown. You do not read the trainee's private spreadsheet or memo—ask them which invoice has the bank discrepancy, what the dollar difference is (INV-902, 18400 vs 14800 = $3,600 transposition error), and what adjusting entry they recommend. Warm up when they give exact numbers and file Audit_Memo.md.",
       "initialMood": "neutral",
       "stateTriggers": [
         {
@@ -102,17 +104,7 @@
           "spokenLine": "Thanks—once Audit_Memo.md includes the INV-902 adjusting entry, move FIN-410 to In Review."
         }
       ],
-      "scriptedFallbackTree": [
-        {
-          "intentKeyword": "3600",
-          "reply": "Exactly right—18400 vs 14800 is a classic $3,600 transposition error. Log the adjusting entry."
-        },
-        {
-          "intentKeyword": "audit",
-          "reply": "Make sure INV-902 and the variance amount are clearly stated in Audit_Memo.md."
-        }
-      ],
-      "badgeColor": "#059669"
+      "badgeColor": "#1E40AF"
     }
   ],
   "tasks": [
@@ -142,7 +134,7 @@
     },
     {
       "id": "t_fin_2",
-      "title": "Submit Reconciled Close Ticket",
+      "title": "Move FIN-410 to In Review",
       "sourceIssueKey": "FIN-410",
       "dependsOn": [
         "t_fin_1"

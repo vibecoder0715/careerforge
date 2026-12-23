@@ -5,6 +5,7 @@ import {
   extractContext,
   extractJiraContextBrief,
   fetchTier2SkillContract,
+  exportCartridge, searchResources, playColleague, gradePractice,
   finalizeAndVerifyAction,
   generateRealistic3d,
   listRealisticGlbCatalog,
@@ -57,6 +58,10 @@ export const listGlbHandler = guard('list-realistic-glb-catalog', listRealisticG
 export const gen3dHandler = guard('generate-realistic-3d-asset', generateRealistic3d);
 export const configOsHandler = guard('configure-os-profile', configureOsProfile);
 export const wireInobHandler = guard('wire-inob-characters', wireInobCharacters);
+export const searchResourcesHandler = guard('search-resources', async p => searchResources(p));
+export const gradePracticeHandler = guard('grade-practice', gradePractice);
+export const playColleagueHandler = guard('play-colleague', playColleague);
+export const exportCartridgeHandler = guard('export-cartridge', exportCartridge);
 export const finalizeVerifyHandler = guard('finalize-and-verify', finalizeAndVerifyAction);
 export const publishDebriefHandler = guard('publish-jira-debrief', publishJiraDebrief);
 
@@ -257,7 +262,18 @@ define('getCartridge', async ({ payload, context }) => loadCartridgeFor(payload?
 define('npcRespond', async ({ payload, context }) => {
   const c = await loadCartridgeFor(payload?.cartridgeId, context);
   const draftId = (await compiledEntry(c.id))?.draftId || undefined;
-  return npcRespond({ cartridge: c, npcId: String(payload?.npcId ?? ''), userText: String(payload?.userText ?? ''), history: payload?.history, firedEvents: payload?.firedEvents, currentMood: payload?.currentMood, sceneFacts: payload?.sceneFacts, turnIndex: payload?.turnIndex, draftId });
+  return npcRespond({
+    cartridge: c,
+    npcId: String(payload?.npcId ?? ''),
+    userText: String(payload?.userText ?? ''),
+    history: payload?.history,
+    firedEvents: payload?.firedEvents,
+    currentMood: payload?.currentMood,
+    sceneFacts: payload?.sceneFacts,
+    progressFacts: Array.isArray(payload?.progressFacts) ? payload.progressFacts : undefined,
+    turnIndex: payload?.turnIndex,
+    draftId,
+  });
 });
 define('ttsSynthesize', async ({ payload, context }) => {
   const c = await loadCartridgeFor(payload?.cartridgeId, context);
@@ -280,12 +296,14 @@ define('evaluateAttempt', async ({ payload, context }) => {
   // server-observed shift length (plus 60 s slack) before the last event cannot belong to it.
   const lastTs = Math.max(0, ...rawLog.map((e) => Number(e?.ts) || 0));
   const eventLog = rawLog.filter((e) => Number.isFinite(Number(e?.ts)) && Number(e?.ts) >= lastTs - (serverElapsedSec + 60) * 1000);
-  const dialogue = Array.isArray(payload?.dialogue) ? payload.dialogue.slice(-40) : [];
+  const dialogue = Array.isArray(payload?.dialogue) ? payload.dialogue.slice(-500) : [];
+  const mailSent = Array.isArray(payload?.mailSent) ? payload.mailSent.slice(-30) : [];
+  const ticketComments = Array.isArray(payload?.ticketComments) ? payload.ticketComments.slice(-50) : [];
   const durationSec = Math.min(Number(payload?.durationSec) || 0, serverElapsedSec);
   let card: Scorecard;
   const draftId = (await compiledEntry(c.id))?.draftId || undefined;
   try {
-    card = await evaluateAttempt({ cartridge: c, stateMap, eventLog: eventLog as never, transcript: textOrUndefined(payload?.transcript, 8000), dialogue, durationSec, ownerAccountId: owner, draftId });
+    card = await evaluateAttempt({ cartridge: c, stateMap, eventLog: eventLog as never, transcript: textOrUndefined(payload?.transcript, 8000), dialogue, mailSent, ticketComments, durationSec, ownerAccountId: owner, draftId });
   } catch (e) {
     // Grading failed before a scorecard existed: give the session back so the trainee can retry.
     await store().set(`play:${owner}`, session).catch(() => undefined);

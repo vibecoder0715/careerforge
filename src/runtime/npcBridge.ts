@@ -1,10 +1,9 @@
 // Play-time INOB NPC proxy. Trainee text is PII-scrubbed, the NPC's secretRef is resolved
-// server-side (KEY_1 <-> KEY_2 failover, then fallbackSecretRefs on any LLM provider), the reply runs through the @inob/core pipeline
-// (ThinkFilter, StreamTagParser, resolveAction, sanitize) plus CareerSim plain-speech rules, and
-// any failure degrades instantly to the cartridge's scriptedFallbackTree.
+// server-side (KEY_1 <-> KEY_2 failover, then fallbackSecretRefs on any LLM provider), and every
+// colleague reply runs genuinely through the live AI brain + @inob/core pipeline with zero scripted fallbacks.
 
 import type { InobCharacter, Mood, SimulationCartridge } from '../types/cartridge';
-import { buildPrompt, finalizeReply, scriptedFallbackReply, simplifySpokenText, toDisplaySpans, type DisplaySpan } from '../shared/inobCore';
+import { buildPrompt, finalizeReply, simplifySpokenText, type DisplaySpan } from '../shared/inobCore';
 import { anyLlmKey, generateWithFailover } from '../llm/gemini';
 import { AliasEngine, type PiiMap } from '../privacy/piiScrubber';
 import { store } from '../storage/store';
@@ -19,6 +18,8 @@ export interface NpcTurnInput {
   firedEvents?: string[];
   currentMood?: Mood;
   sceneFacts?: string[];
+  /** Observable shared workplace progress (e.g. ticket board status, pitch state — never private screen files). */
+  progressFacts?: string[];
   /** Uncapped per-NPC turn counter from the client; history is capped, so its length stops growing. */
   turnIndex?: number;
   /** Draft id of a compiled cartridge so trainee messages reuse its encrypted pii-map aliases. */
@@ -30,7 +31,7 @@ export interface NpcTurnOutput {
   display: DisplaySpan[];
   action: string;
   mood: Mood;
-  source: 'llm' | 'scripted';
+  source: 'llm';
   model?: string;
   keyVar?: string;
   failedOver?: boolean;
@@ -51,29 +52,45 @@ export async function npcRespond(input: NpcTurnInput): Promise<NpcTurnOutput> {
   // History first, oldest to newest, so earlier turns keep their alias numbers from turn to turn.
   const history = (input.history ?? []).slice(-6).map((t) => ({ user: engine.scrub(String(t.user ?? '').slice(0, 600)), assistant: engine.scrub(String(t.assistant ?? '').slice(0, 600)) }));
   const userText = engine.scrub(String(input.userText ?? '').slice(0, 1200));
+  if (!userText.trim()) throw new Error('Say or type a message before sending.');
+  if (!(await anyLlmKey(npc.secretRef, npc.fallbackSecretRefs))) {
+    throw new Error(`No live AI key is configured for ${npc.aliasName} (${npc.secretRef}). Configure your API key in Vault / environment or connect via Forge OAuth.`);
+  }
   const fired = (input.firedEvents ?? []).filter((e) => typeof e === 'string').slice(-20);
   const mood: Mood = MOODS.includes(input.currentMood as Mood) ? (input.currentMood as Mood) : npc.initialMood;
-  const turnIndex = typeof input.turnIndex === 'number' && Number.isSafeInteger(input.turnIndex) && input.turnIndex >= 0 ? input.turnIndex : history.length;
-
-  const scripted = (note?: string): NpcTurnOutput => {
-    const reply = simplifySpokenText(scriptedFallbackReply(npc, userText, fired, turnIndex));
-    return { npcId: npc.id, spokenText: reply, display: toDisplaySpans(reply), action: 'talk', mood, source: 'scripted', note };
-  };
-
-  if (!userText.trim()) return scripted('empty input');
-  if (!(await anyLlmKey(npc.secretRef, npc.fallbackSecretRefs))) return scripted('no key configured');
+  const observable = [
+    ...(input.sceneFacts ?? []).slice(0, 6),
+    ...(input.progressFacts ?? []).slice(0, 6),
+  ]
+    .map((f) => engine.scrub(String(f).slice(0, 220)).trim())
+    .filter(Boolean);
 
   const facts = [
     `Your mood right now: ${mood}.`,
     `Simulation: ${input.cartridge.title}.`,
-    ...(fired.length ? [`Recent trainee actions: ${[...new Set(fired)].slice(-6).join(', ')}.`] : []),
-    ...(input.sceneFacts ?? []).slice(0, 6).map((f) => engine.scrub(String(f).slice(0, 200))),
+    'You cannot see the trainee desktop or unread drafts unless shown on the shared board or explained by the trainee.',
+    ...(fired.length ? [`Recent observable events: ${[...new Set(fired)].slice(-6).join(', ')}.`] : []),
+    ...observable,
   ];
   const messages = buildPrompt({ name: npc.aliasName, persona: npc.systemPrompt, history, contextLines: facts, userText });
-  const res = await generateWithFailover({ secretRef: npc.secretRef, fallbackSecretRefs: npc.fallbackSecretRefs, purpose: 'fast', messages, maxOutputTokens: 600, thinkingLevel: 'minimal', temperature: 0.7, timeoutMs: 9000, budgetMs: 11500 });
-  if (!res.ok) return scripted(redactSecrets(`model unavailable (${res.reason})`));
+  const res = await generateWithFailover({
+    secretRef: npc.secretRef,
+    fallbackSecretRefs: npc.fallbackSecretRefs,
+    purpose: 'fast',
+    messages,
+    maxOutputTokens: 600,
+    thinkingLevel: 'minimal',
+    temperature: 0.7,
+    timeoutMs: 9000,
+    budgetMs: 11500,
+  });
+  if (!res.ok) {
+    throw new Error(redactSecrets(`Live AI brain unavailable for ${npc.aliasName}: ${res.reason}. Check Vault / environment AI keys.`));
+  }
   const reply = finalizeReply(res.text, 3);
-  if (!reply.speech) return scripted('empty model reply');
+  if (!reply.speech) {
+    throw new Error(`${npc.aliasName}'s live AI response was empty (${res.model}). Please try sending your message again.`);
+  }
   return {
     npcId: npc.id,
     spokenText: reply.speech,

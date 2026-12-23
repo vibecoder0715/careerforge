@@ -4,7 +4,7 @@ import { canonicalVar, deleteVaultSecret, failoverPartner, listSecretVarNames, M
 import { clearModelCache, generateWithFailover, getCachedModel, setFetchForTests, DEFAULT_GEMINI_MODEL } from '../src/llm/gemini';
 import { checkAssetIntegrity } from '../src/verifier/finalizeAndVerify';
 import { redactSecrets } from '../src/shared/secretPatterns';
-import { finalizeReply, scriptedFallbackReply } from '../src/shared/inobCore';
+import { buildPrompt, finalizeReply } from '../src/shared/inobCore';
 import { clearGlbChunkCacheForTests, fetchGeneratedAssetChunk, generateRealistic3dAsset, isAllowedDownloadUrl } from '../src/mcp/assetGen3d';
 import { store } from '../src/storage/store';
 import { ownedBy, UNKNOWN_ACCOUNT } from '../src/identity';
@@ -176,10 +176,14 @@ describe('INOB reply pipeline', () => {
     expect(r.speech).not.toContain('secret plan');
   });
 
-  it('answers deterministically from the scripted fallback tree', () => {
-    const npc = { scriptedFallbackTree: [{ intentKeyword: 'allergy', reply: 'A' }, { intentKeyword: 'plan', reply: 'B' }] };
-    expect(scriptedFallbackReply(npc, 'Checked the ALLERGY list')).toBe('A');
-    expect(scriptedFallbackReply(npc, 'hmm', [], 1)).toBe('B');
+  it('buildPrompt preserves rich personas up to 2400 chars and includes plain-speech and privacy rules', () => {
+    const longPersona = 'Practical engineering lead with high safety standards. '.repeat(25).trim();
+    expect(longPersona.length).toBeGreaterThan(1000);
+    const msgs = buildPrompt({ name: '[PERSON_1]', persona: longPersona, history: [], contextLines: ['Board status: ENG-501=In Progress'], userText: 'What next?' });
+    const sys = msgs[0]!.content;
+    expect(sys).toContain(longPersona.slice(0, 1200));
+    expect(sys).toContain('private desktop files');
+    expect(sys).toContain('1 to 3 short spoken sentences');
   });
 
   it('preserves trailing sentence punctuation when replacing URLs in speech', () => {

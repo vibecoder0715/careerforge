@@ -30,6 +30,10 @@ modules:
         - configure-os-profile
         - wire-inob-characters
         - finalize-and-verify
+        - export-cartridge
+        - search-resources
+        - play-colleague
+        - grade-practice
         - publish-jira-debrief
 
   rovo:agent:
@@ -43,10 +47,11 @@ modules:
         You are CareerForge Sim Architect. You build 3D workplace simulation cartridges
         from Jira workflows with maximum token efficiency.
         RULES:
-        1. ALWAYS call `extract-jira-context-brief` and `list-tier1-menu` FIRST.
+        1. Follow the requested destination. If missing, ASK "Web app, localhost or Forge in Jira?"
+           Wait for an answer. Set deliveryTarget to web, localhost or forge. Then call `extract-jira-context-brief` and `list-tier1-menu` FIRST.
         2. NEVER guess missing requirements. If role, OS skin, key tasks, or stakeholder
            roles are missing, ask 2-3 crisp multiple-choice questions before building.
-        3. Call `fetch-tier2-skill-contract` ONLY for the modules selected (never load unused domains).
+        3. Call `fetch-tier2-skill-contract` with draftId, one domain and OS. It includes Vault traits.
         4. Call `list-secret-var-names` to get variable names per element (AI, voice, 3D);
            NEVER ask for or output raw API keys. Reference secrets ONLY by `secretRef`.
         5. Stage the OS with `configure-os-profile` (it returns the valid trigger events
@@ -54,10 +59,16 @@ modules:
         6. ALWAYS set `world.colorPalette` (`primary`, `secondary`, `accent`, `wallTint`, `floorTint`)
            using distinct vivid non-greyscale hex colors and a unique vivid `badgeColor` per NPC
            in `inobCharacters` (no monochrome or grey; Gate 2 rejects flat palettes).
-        7. ALWAYS finish by calling `finalize-and-verify`. If it returns grouped errors,
+        7. Use domainPack and patchJson to enhance the template. Preserve its predicates and
+           every workflow ticket, file and reviewer. Match the role, room, props, deck, startup
+           app, dialogue, grading and colors to the brief. Every colleague must have a rich unique
+           `systemPrompt` (80-2400 chars: personality, speech cadence, SOP boundaries, no peeking
+           at private screens; ZERO scripted fallback dialogue trees — runtime dialogue and grading
+           always run on live AI brains). Verify by calling `finalize-and-verify`. If it returns grouped errors,
            fix ALL listed paths in ONE pass and resubmit.
-        8. Keep your final chat response to 4-6 concise sentences: Done status, OS skin,
-           Gherkin workflow summary, token savings %, and next steps.
+        8. For Forge, direct the user to Studio > Simulations. For web or localhost, hand
+           the exported cartridge to the coding harness to build, run and test the player.
+           Never claim a site is running from a verification result alone.
       conversationStarters:
         - Build a Day-1 remote internship simulation from this Jira project
         - Turn this Jira epic into a Windows onboarding simulation with a Canva
@@ -73,6 +84,10 @@ modules:
         - configure-os-profile
         - wire-inob-characters
         - finalize-and-verify
+        - export-cartridge
+        - search-resources
+        - play-colleague
+        - grade-practice
         - publish-jira-debrief
       skills:
         - skill-intake-router
@@ -120,6 +135,16 @@ modules:
       description: Fetches Jira issues/epics, runs pre-AI typed PII aliasing, and
         returns compact Workflow IR + token savings telemetry.
       inputs:
+        resumeDraftId:
+          title: Resume a Studio draft
+          type: string
+          required: false
+          description: Reuse your scrubbed draft including SOPs. Overrides Jira selection inputs.
+        deliveryTarget:
+          title: Requested simulation destination
+          type: string
+          required: true
+          description: Use web, localhost or forge. If unspecified, ask the user which one and wait. Never guess.
         projectKey:
           title: Jira Project Key
           type: string
@@ -156,6 +181,11 @@ modules:
       actionVerb: GET
       description: Loads the exact schema and asset rules ONLY for requested module IDs.
       inputs:
+        draftId:
+          title: Draft to prepare
+          type: string
+          required: false
+          description: Required for builds. Pass the extraction draftId with one domain and OS to load its skills, props and Vault traits. Omit only for browsing.
         moduleIds:
           title: Comma-separated module IDs (e.g. os-windows,inob-wiring,occ-01-medical)
           type: string
@@ -167,7 +197,7 @@ modules:
       name: List Available Secret Variable Names
       function: action-list-secrets
       actionVerb: GET
-      description: Returns secret variable NAMES, providers and models, and which fit
+      description: Returns secret variable NAMES, providers and traits, and which fit
         each element (AI on Gemini or OpenAI, ElevenLabs voice, Tripo3D or Meshy 3D)
         so several APIs can be bound with fallbacks. Never returns secret values.
 
@@ -199,7 +229,7 @@ modules:
         secretRef:
           title: Vault variable name for 3D provider (e.g. KEY_3D_TRIPO)
           type: string
-          required: true
+          required: false
           description: Vault variable name only. Never a raw key.
         category:
           title: prop or character
@@ -251,12 +281,85 @@ modules:
             Workflow IR suggestedDomain. Sets the room used for the anchor check and
             by the in-Jira compiler.
 
+    - key: search-resources
+      name: Search CareerForge Resources
+      function: action-resource
+      actionVerb: GET
+      description: List embedded skill files or search rules, templates, schemas and GLB assets by literal keyword.
+      inputs:
+        query:
+          title: Keyword or file
+          type: string
+          required: false
+          description: Omit to see the resource index.
+        offset:
+          title: Result offset
+          type: string
+          required: false
+          description: Use nextOffset as a string from the previous result.
+
+    - key: grade-practice
+      name: Grade Local Practice
+      function: action-grade-local
+      actionVerb: CREATE
+      description: Evaluate local practice evidence against your own verified build using Vault services. May use paid AI. Cannot publish to Jira.
+      inputs:
+        cartridgeId:
+          title: Verified simulation
+          type: string
+          required: true
+          description: Your verified cartridge ID.
+        evidenceJson:
+          title: Practice evidence
+          type: string
+          required: true
+          description: Session stateMap, eventLog, dialogue, mailSent, ticketComments, durationSec and presentation transcript from the practice player.
+
+    - key: play-colleague
+      name: Talk to a Verified Colleague
+      function: action-play-npc
+      actionVerb: CREATE
+      description: Send one trainee message to a colleague in your saved simulation using Forge Vault bindings. May use paid AI.
+      inputs:
+        cartridgeId:
+          title: Verified simulation
+          type: string
+          required: true
+          description: Your verified cartridge ID.
+        npcId:
+          title: Colleague
+          type: string
+          required: true
+          description: A character ID in this simulation.
+        userText:
+          title: Trainee message
+          type: string
+          required: true
+          description: One message up to 1200 characters.
+        contextJson:
+          title: Turn context (optional JSON)
+          type: string
+          required: false
+          description: Optional JSON object with history, firedEvents, currentMood, sceneFacts, progressFacts, and turnIndex.
+
+    - key: export-cartridge
+      name: Export Verified Simulation
+      function: action-export
+      actionVerb: GET
+      description: Return your own saved simulation JSON and the standalone player guide.
+      inputs:
+        cartridgeId:
+          title: Verified cartridge ID
+          type: string
+          required: true
+          description: The cartridgeId from a successful finalize-and-verify call.
+
     - key: finalize-and-verify
       name: Finalize and Auto-Verify Simulation Cartridge
       function: action-finalize-verify
       actionVerb: CREATE
       description: Mandatory final build call. Runs all 5 verification gates (Zod,
-        Assets/SecretRefs, Zero-PII, 4-Point Task DAG, Static Cap + 1-Shot
+        Assets/SecretRefs, Zero-PII, Task DAG and workflow coverage, Static Cap + 1-Shot
         Brain-to-3D Probe). Returns PASS + summary or ONE batched error payload.
       inputs:
         draftId:
@@ -264,14 +367,22 @@ modules:
           type: string
           required: true
           description: Draft ID returned by extract-jira-context-brief.
+        patchJson:
+          title: Template enhancements
+          type: string
+          required: false
+          description: Partial cartridge JSON. Merge tasks, colleagues, mail and alerts by id, files by path and tickets by key. Other arrays replace. Include world.colorPalette and osProfile.initialOpenApp.
+        exportCartridge:
+          title: Return verified JSON
+          type: boolean
+          required: false
+          description: Include verified cartridge on PASS. Automatic for web and localhost.
         cartridgeJson:
           title: Complete SimulationCartridge JSON (optional if assembled via staged
             tools)
           type: string
           required: false
-          description: SimulationCartridge JSON string. Staged osProfile and inobCharacters
-            are merged in. Omit it to let the in-Jira compiler fill world, tasks and
-            evaluatorConfig from the Workflow IR.
+          description: Complete override. Omit for template builds and use patchJson instead.
         domainPack:
           title: Chosen domain pack (optional)
           type: string
@@ -317,6 +428,14 @@ modules:
       handler: index.configOsHandler
     - key: action-wire-inob
       handler: index.wireInobHandler
+    - key: action-resource
+      handler: index.searchResourcesHandler
+    - key: action-grade-local
+      handler: index.gradePracticeHandler
+    - key: action-play-npc
+      handler: index.playColleagueHandler
+    - key: action-export
+      handler: index.exportCartridgeHandler
     - key: action-finalize-verify
       handler: index.finalizeVerifyHandler
     - key: action-publish-debrief

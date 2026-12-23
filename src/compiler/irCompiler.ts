@@ -7,7 +7,7 @@ import type { GherkinTask, OsSkin, SimulationCartridge } from '../types/cartridg
 import type { WorkflowIR, WorkflowStep } from '../privacy/piiScrubber';
 import { DOMAIN_INDEX, domainTemplate } from '../mcp/contractLoader';
 import { isWhitelistedEmbed } from '../shared/osContract';
-import { isChromatic, NPC_BADGE_SWATCHES, paletteForDomain } from '../shared/colorPalette';
+import { ensureCartridgeColors, isChromatic, NPC_BADGE_SWATCHES, paletteForDomain } from '../shared/colorPalette';
 
 export interface CompileOptions {
   domainPack: string;
@@ -42,7 +42,7 @@ function personAliases(ir: WorkflowIR): Array<{ alias: string; role: string }> {
 
 function selectSteps(ir: WorkflowIR): WorkflowStep[] {
   const work = ir.steps.filter((s) => !/epic/i.test(s.type ?? ''));
-  return (work.length >= 2 ? work : ir.steps).slice(0, 6);
+  return work;
 }
 
 function distribute(n: number): number[] {
@@ -82,7 +82,7 @@ export function compileFromIR(ir: WorkflowIR, opts: CompileOptions): SimulationC
   const skin: OsSkin = opts.skin ?? tpl?.osProfile.skin ?? 'windows';
   const home = HOME[skin];
   const steps = selectSteps(ir);
-  if (steps.length < 2) throw new Error('Need at least 2 Jira issues (stories/tasks) in the Workflow IR to compile a simulation.');
+  if (steps.length < 1) throw new Error('Need at least 1 Jira issues (stories/tasks) in the Workflow IR to compile a simulation.');
   const people = personAliases(ir);
   const GENERIC_ROLES = /^(Assignee|Reporter|Commenter|Mentioned|Project Lead)$/i;
   const customLeadRole = clip(opts.leadRole?.replace(/[^\p{L}\p{N} &/-]/gu, '').trim() || '', 40);
@@ -166,16 +166,11 @@ export function compileFromIR(ir: WorkflowIR, opts: CompileOptions): SimulationC
   const enabledApps = Array.from(new Set([...(tpl?.osProfile.enabledApps ?? []), 'mail', 'explorer', 'docs', 'mini_jira', 'phone', ...(withPitch ? (['presenter'] as const) : [])]));
   const stepLines = steps.map((s) => `${s.issueKey} ${clip(s.summary, 70)}`).join('; ');
   const systemPrompt = clip(
-    `You are ${lead.alias}, ${lead.role}. You coach a new ${role} through: ${stepLines}. Ask what they will do next, check that each ticket meets its acceptance criteria before it moves to Done, and keep any policy limits from the brief. Keep replies under 2 sentences.`,
-    900,
+    `You are ${lead.alias}, ${lead.role}, coaching a new ${role} through ${ir.sourceProjectKey} workflow: ${stepLines}. Personality: practical, observant, direct, and encouraging without spoiling answers. Speak in 1-3 short plain everyday sentences with zero corporate buzzwords or markdown. Never claim to read private desktop files unless the trainee shares them or updates a shared Jira ticket. Ask probing questions to verify each acceptance criterion and safety/policy constraint from the brief before any ticket moves to Done.`,
+    2400,
   );
-  const fallback = [
-    ...steps.slice(0, 3).map((s) => ({ intentKeyword: s.issueKey.toLowerCase(), reply: clip(`For ${s.issueKey}: ${splitGherkin(s).then}. Move it to Done on the board once that is true.`, 300) })),
-    { intentKeyword: 'help', reply: clip(`Start with the Workflow brief in Files, then work the board from left to right. ${steps[0]!.issueKey} first.`, 300) },
-    { intentKeyword: 'done', reply: 'Great. Write your handoff notes so the team can pick it up.' },
-  ];
   const supportive = domain?.grading === 'SUPPORTIVE_PERMISSIVE';
-  return {
+  const result: SimulationCartridge = {
     schemaVersion: '2.0',
     id: `cf-${ir.sourceProjectKey.toLowerCase()}-${Date.now().toString(36)}`,
     title: clip(`${role} Day-1: ${ir.sourceProjectKey} workflow`, 80),
@@ -189,7 +184,7 @@ export function compileFromIR(ir: WorkflowIR, opts: CompileOptions): SimulationC
       hostname: `${ir.sourceProjectKey.toLowerCase()}-${skin}-01`.slice(0, 30),
       enabledApps: enabledApps as SimulationCartridge['osProfile']['enabledApps'],
       vfsFiles: [
-        { path: briefPath, mimeType: 'text/markdown', content: clip(brief, 4000), editable: false },
+        { path: briefPath, mimeType: 'text/markdown', content: brief.slice(0, 4000), editable: false },
         { path: notesPath, mimeType: 'text/markdown', content: `# Handoff notes\n- Decisions:\n- Risks:\n- Next steps:\n`, editable: true },
       ],
       seedEmails: [
@@ -234,7 +229,6 @@ export function compileFromIR(ir: WorkflowIR, opts: CompileOptions): SimulationC
           { onEvent: 'mini_jira:status_changed', moodShift: 'supportive', spokenLine: 'I saw the board move. Check the acceptance criteria before the next one.' },
           { onEvent: 'vfs:file_saved', moodShift: 'supportive', spokenLine: 'Thanks for writing that down. Clear notes save the team a lot of time.' },
         ],
-        scriptedFallbackTree: fallback,
       },
     ],
     tasks,
@@ -253,4 +247,55 @@ export function compileFromIR(ir: WorkflowIR, opts: CompileOptions): SimulationC
       900,
     ),
   };
+  const os = result.osProfile;
+  for (let offset = 4000; offset < brief.length; offset += 4000) {
+    os.vfsFiles.push({ path: briefPath.replace('.md', '_' + (offset / 4000 + 1) + '.md'),
+      mimeType: 'text/markdown', content: brief.slice(offset, offset + 4000), editable: false });
+  }
+  os.initialOpenApp = 'mail';
+  if (tpl) {
+    const seed = tpl; // domainTemplate returns an isolated clone.
+    const original = seed.osProfile;
+    result.evaluatorConfig = seed.evaluatorConfig;
+    // Keep the domain rubric while the deterministic layer checks all added Jira work.
+    os.vfsFiles.unshift(...original.vfsFiles);
+    os.seedEmails.unshift(...original.seedEmails);
+    os.phoneAlerts.unshift(...original.phoneAlerts);
+    os.seedMiniJiraTickets.unshift(...original.seedMiniJiraTickets.filter(t => !keys.includes(t.key)));
+    if (withPitch && original.presentationDeck.enabled) {
+      os.presentationDeck.fallbackSlides.unshift(...original.presentationDeck.fallbackSlides);
+      os.presentationDeck.embedUrl ??= original.presentationDeck.embedUrl;
+    }
+    result.inobCharacters.unshift(...seed.inobCharacters);
+    // Preserve the domain predicates and dependencies, including any existing pitch.
+    if (seed.tasks.some(t => t.triggerEvent === 'presenter:pitch_completed')) {
+      result.tasks = result.tasks.filter(t => t.id !== 't_pitch');
+      const pitch = seed.tasks.find(t => t.triggerEvent === 'presenter:pitch_completed')!;
+      pitch.dependsOn.push(...result.tasks.filter(t => !result.tasks.some(u => u.dependsOn.includes(t.id))).map(t => t.id));
+      pitch.parallelSafe = false;
+      os.presentationDeck.enabled = true;
+    }
+    result.tasks.unshift(...seed.tasks);
+    const weights = distribute(result.tasks.length);
+    result.tasks.forEach((task, i) => { task.weight = weights[i]!; });
+  }
+  for (const artifact of ir.artifactsMentioned) {
+    const name = artifact.split(/[\\/]/).pop()!;
+    if (os.vfsFiles.some(f => f.path.split('/').pop()?.toLowerCase() === name.toLowerCase())) continue;
+    const csv = /\.csv$/i.test(name);
+    if (csv && !os.enabledApps.includes('sheet')) os.enabledApps.push('sheet');
+    const related = steps.filter(step => [step.summary, ...step.gherkinAC].join(' ').includes(name));
+    os.vfsFiles.push({ path: home + '/work/' + name, editable: true,
+      mimeType: csv ? 'text/csv' : /\.md$/i.test(name) ? 'text/markdown' : 'text/plain',
+      content: csv ? 'Issue,Decision,Notes\n' + related.map(s => s.issueKey + ',,').join('\n')
+        : '# ' + name + '\n' + related.map(s => s.issueKey + ' ' + s.summary).join('\n') });
+  }
+  // Keep every contact visible, including reviewers beyond the six avatar slots.
+  ir.stakeholders.forEach((contact, index) => {
+    const alias = contact.split(' (')[0]!;
+    if (result.inobCharacters.some(n => n.aliasName.includes(alias))) return;
+    os.seedEmails.push({ id: 'stakeholder_' + index, from: contact, subject: 'Review request for ' + ir.sourceProjectKey,
+      body: 'Please include decisions and open questions in the handoff for ' + stepLines.slice(0, 1300), unread: true });
+  });
+  return ensureCartridgeColors(result);
 }

@@ -2,9 +2,9 @@
 /* overflow: clip (hidden as fallback) so focus()/scrollIntoView cannot scroll the root or a window off screen. */
 .os-root { position: fixed; inset: 0; z-index: 400; overflow: hidden; overflow: clip; user-select: none; font-family: var(--font-sans); -webkit-text-stroke: 0; color: #111; }
 .os-root * { -webkit-text-stroke: 0; }
-.os-windows { background: radial-gradient(circle at 62% 42%, #3b82f6 0%, #1e3a8a 42%, #0b1636 100%); font-family: "Segoe UI Variable", "Segoe UI", var(--font-sans); }
-.os-macos { background: linear-gradient(160deg, #f4b6a3 0%, #a66fb5 38%, #3b3f8f 72%, #161a3a 100%); font-family: -apple-system, "SF Pro Text", var(--font-sans); }
-.os-ubuntu { background: radial-gradient(circle at 70% 30%, #e95420 0%, #77216f 45%, #2c001e 100%); font-family: Ubuntu, "Noto Sans", var(--font-sans); }
+.os-windows { background: radial-gradient(circle at 62% 42%, var(--sim-accent, #3b82f6) 0%, var(--sim-primary, #1e3a8a) 42%, color-mix(in srgb, var(--sim-secondary, #0b1636) 55%, black) 100%); font-family: "Segoe UI Variable", "Segoe UI", var(--font-sans); }
+.os-macos { background: linear-gradient(160deg, var(--sim-accent, #f4b6a3) 0%, var(--sim-primary, #a66fb5) 38%, var(--sim-secondary, #3b3f8f) 72%, color-mix(in srgb, var(--sim-secondary, #161a3a) 55%, black) 100%); font-family: -apple-system, "SF Pro Text", var(--font-sans); }
+.os-ubuntu { background: radial-gradient(circle at 70% 30%, var(--sim-accent, #e95420) 0%, var(--sim-primary, #77216f) 45%, color-mix(in srgb, var(--sim-secondary, #2c001e) 55%, black) 100%); font-family: Ubuntu, "Noto Sans", var(--font-sans); }
 .os-desktop { position: absolute; right: 0; }
 .desktop-icons { display: grid; grid-auto-flow: column; grid-template-rows: repeat(6, 86px); gap: 6px; padding: 14px; width: max-content; }
 .desktop-icon { width: 84px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px; border: 0; border-radius: 8px; background: transparent; color: #fff; font-size: 11.5px; text-shadow: 0 1px 3px rgba(0,0,0,.6); cursor: pointer; }

@@ -4,6 +4,7 @@ import { cloudIdFromContext } from '../src/identity';
 import { extractJiraContextBrief } from '../src/mcp/actions';
 import { harvestJira } from '../src/jira/harvester';
 import { evaluateAttempt } from '../src/runtime/aiEvaluator';
+import { npcRespond } from '../src/runtime/npcBridge';
 import { evaluatePredicate, vfsBaseline } from '../src/shared/evaluation';
 import { simplifySpokenText } from '../src/shared/inobCore';
 import { scrubContextDeterministically } from '../src/privacy/piiScrubber';
@@ -84,7 +85,7 @@ describe('Runtime, identity, harvest, evaluation & speech regressions', () => {
     expect(a).not.toBe(newId('attempt'));
   });
 
-  it('evaluateAttempt seeds draft pii-map, reserves cartridge aliases, and feeds email replies into Layer 2 evidence', async () => {
+  it('evaluateAttempt greps VFS diffs, mail, ticket comments & dialogue with zero raw PII, and rejects when AI keys are missing', async () => {
     const scrub = await scrubContextDeterministically(buildDemoWorkspace(), { draftId: 'draft_eval_pii' });
     const cartridge = SimulationCartridgeSchema.parse(salesSample);
     const sarahAlias = scrub.aliasPreviewDiff.find((a) => a.type === 'PERSON')?.alias ?? '[PERSON_1]';
@@ -123,13 +124,21 @@ describe('Runtime, identity, harvest, evaluation & speech regressions', () => {
     const card = await evaluateAttempt({
       cartridge,
       draftId: scrub.draftId,
-      stateMap: { 'mail:sent_count': 1, [`mail:replied:${mailId}`]: true },
+      stateMap: {
+        'mail:sent_count': 1,
+        [`mail:replied:${mailId}`]: true,
+        'vfs:/Users/intern/notes/Pitch_Notes.md': '# Pitch Notes for [CLIENT_A]\n- Customer pain: Need online orders\n- What we will build: Website + posters\n- Price and timeline (stay inside the 15% discount cap): Approved 15% cap per Sarah Chen at Northwind Logistics Ltd',
+        'mini_jira:ACME-102.status': 'Done',
+      },
       eventLog: [
         { ts: 1, event: 'sim:started' },
         { ts: 2, event: 'mail:sent', stateKey: 'mail:sent_count', value: 1 },
         { ts: 3, event: 'mail:replied', stateKey: `mail:replied:${mailId}`, value: true, detail: { body: 'Hi Sarah Chen, Northwind Logistics Ltd gets 15% cap and onboarding rollout support.' } },
+        { ts: 4, event: 'mini_jira:status_changed', stateKey: 'mini_jira:BIZ-201.status', value: 'Done' },
       ],
-      dialogue: [{ speaker: 'trainee', text: 'Sarah Chen approved the 15% cap.' }],
+      mailSent: [{ to: '[EMAIL_1]', subject: 'Renewal Addendum', body: 'Final 15% cap sent for Sarah Chen.', inReplyTo: mailId }],
+      ticketComments: [{ key: 'BIZ-201', status: 'Done', author: 'You', text: 'Confirmed 15% cap with Northwind Logistics Ltd.' }],
+      dialogue: [{ speaker: 'trainee', npcId: cartridge.inobCharacters[0]!.id, text: 'Sarah Chen approved the 15% cap.' }],
       transcript: '',
       durationSec: 45,
     });
@@ -138,26 +147,34 @@ describe('Runtime, identity, harvest, evaluation & speech regressions', () => {
     expect(capturedPrompt).not.toContain('Sarah Chen');
     expect(capturedPrompt).not.toContain('Northwind Logistics Ltd');
     expect(capturedPrompt).toContain(sarahAlias);
+    expect(capturedPrompt).toContain('MODIFIED');
+    expect(capturedPrompt).toContain('Final 15% cap sent');
+    expect(capturedPrompt).toContain('Confirmed 15% cap');
+    expect(card.layer2Source).toBe('llm');
     expect(card.debrief).not.toContain('Sarah Chen');
     expect(card.strengths.join(' ')).not.toContain('Northwind Logistics Ltd');
 
-    // Without an LLM key, deterministic fallback still credits evidence words from email replies.
+    // Without an AI key, active evaluation and NPC dialogue reject explicitly (zero fallback fabrication).
     delete process.env.KEY_2;
-    const fallbackCard = await evaluateAttempt({
-      cartridge,
-      draftId: scrub.draftId,
-      stateMap: { 'mail:sent_count': 1, [`mail:replied:${mailId}`]: true },
-      eventLog: [
-        { ts: 1, event: 'sim:started' },
-        { ts: 2, event: 'mail:sent', stateKey: 'mail:sent_count', value: 1 },
-        { ts: 3, event: 'mail:replied', stateKey: `mail:replied:${mailId}`, value: true, detail: { body: 'discount policy onboarding support bakery budget potential' } },
-      ],
-      dialogue: [],
-      transcript: '',
-      durationSec: 30,
-    });
-    expect(fallbackCard.layer2Source).toBe('deterministic_fallback');
-    expect(fallbackCard.competencies.some((c) => c.rationale.includes('Evidence mentions'))).toBe(true);
+    await expect(
+      evaluateAttempt({
+        cartridge,
+        draftId: scrub.draftId,
+        stateMap: { 'mail:sent_count': 1, [`mail:replied:${mailId}`]: true },
+        eventLog: [
+          { ts: 1, event: 'sim:started' },
+          { ts: 2, event: 'mail:sent', stateKey: 'mail:sent_count', value: 1 },
+          { ts: 3, event: 'mail:replied', stateKey: `mail:replied:${mailId}`, value: true, detail: { body: 'discount policy onboarding support bakery budget potential' } },
+        ],
+        dialogue: [],
+        transcript: '',
+        durationSec: 30,
+      }),
+    ).rejects.toThrow(/No live AI evaluator key configured/i);
+
+    await expect(
+      npcRespond({ cartridge, npcId: cartridge.inobCharacters[0]!.id, userText: 'Hello there' }),
+    ).rejects.toThrow(/No live AI key is configured/i);
   });
 
   it('evaluatePredicate accepts concise genuine edits while blocking deletion/splitting of seeded lines', () => {

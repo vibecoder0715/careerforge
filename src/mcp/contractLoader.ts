@@ -52,12 +52,12 @@ export async function getTier1Menu() {
   const secrets = await listSecretVarNames();
   const menu = {
     tier: 1,
-    envelope: 'schemaVersion "2.0"; id; title<=80; targetAudience company_intern|company_onboarding|university|secondary_school; domainPack; sourceJiraProject; sourceIssueKeys[]; world{roomGlbId,activePropIds[],screenMountPropId,colorPalette{primary,secondary,accent,wallTint,floorTint}}; osProfile; inobCharacters[1-6]{badgeColor}; tasks[2-12]; evaluatorConfig{secretRef,fallbackSecretRefs?,gradingMode,passingScore,competencies[3-5]{name,weight,rubricCriteria}}; buildSummaryReport<=900',
+    envelope: 'schemaVersion "2.0"; id; title<=80; targetAudience company_intern|company_onboarding|university|secondary_school; domainPack; sourceJiraProject; sourceIssueKeys[]; world{roomGlbId,activePropIds[],screenMountPropId,colorPalette{primary,secondary,accent,wallTint,floorTint}}; osProfile; inobCharacters[1-6]{badgeColor}; tasks[2-36]; evaluatorConfig{secretRef,fallbackSecretRefs?,gradingMode,passingScore,competencies[3-5]{name,weight,rubricCriteria}}; buildSummaryReport<=900',
     gherkin: 'task{id,title,gherkin{given,when,then},triggerEvent,completionPredicate{stateKey,operator,expectedValue},dependsOn[],failureBranch{condition,nextState},successNextState,weight}. Whole-number weights sum 100 (tasks; competencies); >=1 root, >=1 debrief_pass, no cycles. Keep [PERSON_1]-style aliases.',
     secrets: `varName only. ${secretLine(secrets.availableKeys, 'llm')}; ${secretLine(secrets.availableKeys, 'tts')}; ${secretLine(secrets.availableKeys, 'glb')}. NPC=KEY_NPC_FAST eval=KEY_EVALUATOR`,
     modules: 'intake-router(full schema) os-windows os-macos os-ubuntu inob-wiring realistic-3d',
     domains: [...DOMAIN_INDEX.map((d) => `${d.id}: ${d.label}${d.grading === 'SUPPORTIVE_PERMISSIVE' ? ' (supportive)' : ''}`), 'custom: no template'],
-    next: 'Ask 2-3 Qs if missing role/skin/3 tasks/colleague. Require vivid non-grey colorPalette+badgeColor. Fetch ONLY needed Tier-2 ids.',
+    next: 'Ask if missing: web/localhost/forge, role, skin, tasks, colleague. search-resources; patchJson.',
   };
   // Many custom keys would push the menu past its budget: point to list-secret-var-names instead.
   if (estimateTokens(JSON.stringify(menu).length) > TIER1_TOKEN_BUDGET) {
@@ -100,7 +100,11 @@ export async function fetchTier2Contracts(moduleIds: string): Promise<Tier2Resul
   let osLoaded = false;
   for (const id of ids) {
     if (id === 'intake-router') {
-      push(id, { skill: stripFrontmatter(CONTRACT_FILES['intake-router/SKILL.md'] ?? ''), envelopeSchema: JSON.parse(CONTRACT_FILES['intake-router/references/core-envelope.schema.json'] ?? '{}') });
+      push(id, {
+        skill: stripFrontmatter(CONTRACT_FILES['intake-router/SKILL.md'] ?? ''),
+        envelopeSchema: JSON.parse(CONTRACT_FILES['intake-router/references/core-envelope.schema.json'] ?? '{}'),
+        simulationDesignRules: CONTRACT_FILES['intake-router/references/simulation-design-rules.md'] ?? '',
+      });
     } else if (/^os-(windows|macos|ubuntu)$/.test(id) || id === 'os-desktop-config') {
       const skin = id.replace('os-', '');
       const spec = CONTRACT_FILES['os-desktop-config/references/vfs-events-spec.md'] ?? '';
@@ -113,8 +117,10 @@ export async function fetchTier2Contracts(moduleIds: string): Promise<Tier2Resul
       const wantRooms = domains.flatMap((d) => DOMAIN_ROOMS[d] ?? []);
       const templateProps = new Set(domains.flatMap((d) => domainTemplate(d)?.world.activePropIds ?? []));
       const rooms = wantRooms.length ? summary.rooms.filter((r) => wantRooms.includes(r.id)) : summary.rooms;
-      const props = templateProps.size ? summary.props.filter((p) => templateProps.has(p.id) || p.screen) : summary.props;
-      push(id, { skill: stripFrontmatter(CONTRACT_FILES['realistic-3d-assets/SKILL.md'] ?? ''), rooms, props, characters: summary.characters, actions: Object.keys(GLB_CATALOG.actions), filteredFor: domains });
+      const categories = new Set(['interiors', ...Array.from(templateProps, id => GLB_CATALOG.props[id]?.file.split('/')[1])].filter(Boolean));
+      if (domains.includes('occ-02-biz-sales-hr')) categories.add('sales');
+      const props = templateProps.size ? summary.props.filter((p) => templateProps.has(p.id) || p.screen || p.id.startsWith('gen_') || categories.has(GLB_CATALOG.props[p.id]?.file.split('/')[1])) : summary.props;
+      push(id, { skill: stripFrontmatter(CONTRACT_FILES['realistic-3d-assets/SKILL.md'] ?? ''), rooms: rooms.map(r => ({ ...r, slots: GLB_CATALOG.rooms[r.id]?.slots })), props, characters: summary.characters, actions: Object.keys(GLB_CATALOG.actions), filteredFor: domains });
     } else if (DOMAIN_IDS.includes(id)) {
       push(id, { skill: stripFrontmatter(CONTRACT_FILES[`domains/${id}/SKILL.md`] ?? ''), starterCartridge: domainTemplate(id) });
     } else if (id === 'custom') {

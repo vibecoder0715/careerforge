@@ -1,8 +1,8 @@
 // INOB adapter: binds cartridge.inobCharacters to the 3D stage and the OS event bus.
 // Ported from @inob/runtime (SpeechArbiter: one NPC speaks at a time, UtteranceTracker, typed
-// event bus, ai_failed -> scriptedFallbackTree) and wired to the Forge resolvers npcRespond and
-// ttsSynthesize. Keys never reach the browser: the resolver resolves each NPC's secretRef.
-import { SentenceChunker, scriptedFallbackReply, simplifySpokenText, toDisplaySpans, type DisplaySpan } from '@shared/inobCore';
+// event bus) and wired strictly to the live AI brain via Forge resolvers (`npcRespond` &
+// `ttsSynthesize`) or local/Forge standalone bridge. Zero scripted fallback dialogue.
+import { SentenceChunker, simplifySpokenText, toDisplaySpans, type DisplaySpan } from '@shared/inobCore';
 import { normalizeInobAction } from '@shared/osContract';
 import type { SessionEvent } from '@shared/evaluation';
 import { call } from '../api';
@@ -13,6 +13,7 @@ import { playClip, speakBrowser, stopSpeaking, type VoiceProfile } from './voice
 
 export type InobEvent =
   | { type: 'ai_tag'; npcId: string; action: string; mood: Mood; source: string }
+  | { type: 'ai_error'; npcId: string; message: string }
   | { type: 'speech_start'; npcId: string; text: string; utteranceId: number }
   | { type: 'subtitle'; npcId: string; text: string; display: DisplaySpan[]; utteranceId: number }
   | { type: 'speech_end'; npcId: string; utteranceId: number; interrupted: boolean }
@@ -123,35 +124,40 @@ export class InobAdapter {
     return !!this.speaking && (!npcId || this.speaking.npcId === npcId);
   }
 
-  /** One conversational turn. Never throws: any failure degrades to the scripted tree. */
-  async talk(npcId: string, userText: string, sceneFacts: string[] = []): Promise<NpcTurnOutput> {
+  /** One conversational turn through the live AI brain. Emits `ai_error` and throws on failure (never fabricates scripted replies). */
+  async talk(npcId: string, userText: string, sceneFacts: string[] = [], progressFacts: string[] = []): Promise<NpcTurnOutput> {
     const npc = this.cartridge.inobCharacters.find((n) => n.id === npcId);
     if (!npc) throw new Error(`Unknown colleague ${npcId}`);
     const text = userText.trim().slice(0, 1200);
+    if (!text) throw new Error('Enter a message first.');
     const hist = this.history.get(npcId) ?? [];
     const currentMood = this.store.getState().npcMoods[npcId] ?? npc.initialMood;
     const fired = this.firedEvents();
     const turnIndex = this.turnCount.get(npcId) ?? 0;
-    this.turnCount.set(npcId, turnIndex + 1);
     const said = this.lastSaid.get(npcId);
     this.lastSaid.delete(npcId);
-    // Put the instruction first and cap `said` so npcBridge's 200-char fact slice never truncates it.
+    // Put the instruction first and cap `said` so npcBridge's 220-char fact slice never truncates it.
     const facts = (said ? [`Do not repeat what you just said: "${said.slice(0, 150)}".`, ...sceneFacts] : sceneFacts).slice(0, 6);
+    const pFacts = progressFacts.slice(0, 6);
     this.emit({ type: 'thinking', npcId, active: true });
     let out: NpcTurnOutput;
     try {
       out = await withTimeout(
-        call<NpcTurnOutput>('npcRespond', { cartridgeId: this.cartridge.id, npcId, userText: text, history: hist.slice(-6), firedEvents: fired, currentMood, sceneFacts: facts, turnIndex }),
+        call<NpcTurnOutput>('npcRespond', { cartridgeId: this.cartridge.id, npcId, userText: text, history: hist.slice(-6), firedEvents: fired, currentMood, sceneFacts: facts, progressFacts: pFacts, turnIndex }),
         NPC_TIMEOUT_MS,
       );
-      if (!out?.spokenText) throw new Error('empty reply');
+      if (!out?.spokenText) throw new Error('Colleague returned an empty response. Retry in a moment.');
     } catch (e) {
-      // ai_failed -> scriptedFallbackTree, instantly and in character.
-      const reply = simplifySpokenText(scriptedFallbackReply(npc, text, fired, turnIndex));
-      out = { npcId, spokenText: reply, display: toDisplaySpans(reply), action: 'talk', mood: currentMood, source: 'scripted', note: (e as Error)?.message === 'timeout' ? 'colleague took too long; scripted reply' : 'offline; scripted reply' };
+      if (said) this.lastSaid.set(npcId, said);
+      const message = (e as Error)?.message === 'timeout'
+        ? `${npc.aliasName.split(/\s+[—–-]\s+/)[0] ?? npc.aliasName} timed out waiting for live AI. Click Retry or resend.`
+        : ((e as Error)?.message || 'Live AI colleague request failed.');
+      this.emit({ type: 'ai_error', npcId, message });
+      throw new Error(message);
     } finally {
       this.emit({ type: 'thinking', npcId, active: false });
     }
+    this.turnCount.set(npcId, turnIndex + 1);
     if (this.stopped) return out;
     this.history.set(npcId, [...hist, { user: text, assistant: out.spokenText }].slice(-8));
     this.store.recordDialogue(npcId, text, out.spokenText, out.mood, out.source);

@@ -16,15 +16,16 @@
       "oscilloscope_prop",
       "digital_multimeter",
       "pcb_prototype_rig",
+      "caliper_set",
       "office_phone"
     ],
     "screenMountPropId": "dual_monitor_desk",
     "colorPalette": {
-      "primary": "#EA580C",
-      "secondary": "#2563EB",
-      "accent": "#10B981",
-      "wallTint": "#FFF7ED",
-      "floorTint": "#DBEAFE",
+      "primary": "#C2410C",
+      "secondary": "#1D4ED8",
+      "accent": "#059669",
+      "wallTint": "#FAF1E6",
+      "floorTint": "#D5E3F7",
       "ambientTint": "#FFEDD5"
     }
   },
@@ -96,7 +97,7 @@
       "glbModelId": "char_eng_02",
       "anchorId": "test_bench",
       "secretRef": "KEY_NPC_FAST",
-      "systemPrompt": "You are [PERSON_1], Lead Hardware Engineer. Ask the trainee which part failed tolerance in RevC_BOM_Tolerances.csv (R-104 at 5.42V) and confirm M-209 shaft bore passed. Keep replies under 2 sentences.",
+      "systemPrompt": "You are [PERSON_1], a hands-on Lead Hardware Engineer standing by the test bench ahead of the Rev C pilot build. Talk like a practical lab lead in 1 to 3 short everyday sentences (no markdown or buzzwords). You cannot see their spreadsheet—ask which component failed tolerance on the bench (expect R-104 buck regulator measuring 5.42V vs 5.00V +-0.10V) and check if the M-209 shaft bore (12.02mm) passed. Warn against powering the MCU until the ECO holds the build.",
       "initialMood": "urgent",
       "stateTriggers": [
         {
@@ -105,17 +106,7 @@
           "spokenLine": "ECO report received. Move ENG-501 to In Review so we can hold the pilot build."
         }
       ],
-      "scriptedFallbackTree": [
-        {
-          "intentKeyword": "r-104",
-          "reply": "Correct—5.42V exceeds the 5.00V +-0.10V rail tolerance. Log the resistor divider fix in ECO_Failure_Analysis.md."
-        },
-        {
-          "intentKeyword": "m-209",
-          "reply": "M-209 at 12.02mm is within +-0.05mm, so the mechanical bore is good to go."
-        }
-      ],
-      "badgeColor": "#059669"
+      "badgeColor": "#C2410C"
     }
   ],
   "tasks": [

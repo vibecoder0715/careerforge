@@ -3,8 +3,8 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import type { ModelCache } from './assets';
 
 // Rigged character instances, adapted from CareerSim scene/characterModels.ts: exact authored clip
-// names, humanoid bone lookup across Mixamo/VRM/Rigify, cross-fades, and procedural nod/cross-arms
-// gestures for INOB actions that have no authored clip.
+// names, humanoid bone lookup across Mixamo/VRM/Rigify, cross-fades, procedural nod/cross-arms
+// gestures, and soft ground contact shadows.
 
 export type ClipName = 'idle' | 'walk' | 'talk' | 'sit';
 const AUTHORED: Record<ClipName, string[]> = { idle: ['Idle_Stand', 'Idle', 'Standing Idle'], walk: ['Walk', 'Walking'], talk: ['Talk_Gesture'], sit: ['Idle_Sit'] };
@@ -28,6 +28,16 @@ export interface CharacterInstance {
   height: number;
 }
 
+export function makeContactShadow(): THREE.Mesh {
+  const shadow = new THREE.Mesh(
+    new THREE.CircleGeometry(0.28, 28),
+    new THREE.MeshBasicMaterial({ color: '#0f172a', transparent: true, opacity: 0.24, depthWrite: false }),
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.008;
+  return shadow;
+}
+
 export async function loadCharacter(cache: ModelCache, file: string): Promise<CharacterInstance> {
   const parsed = await cache.load(file);
   const root = cloneSkinned(parsed.scene) as THREE.Group;
@@ -38,6 +48,7 @@ export async function loadCharacter(cache: ModelCache, file: string): Promise<Ch
       m.frustumCulled = false;
     }
   });
+  root.add(makeContactShadow());
   const mixer = new THREE.AnimationMixer(root);
   const actions: CharacterInstance['actions'] = {};
   for (const [name, choices] of Object.entries(AUTHORED) as [ClipName, string[]][]) {
@@ -116,10 +127,9 @@ export function makeNameTag(text: string, sub: string, badgeColor = '#2563EB'): 
   canvas.width = 512;
   canvas.height = 128;
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = 'rgba(12, 16, 24, 0.88)';
-  const r = 24;
+  ctx.fillStyle = 'rgba(12, 16, 24, 0.90)';
   ctx.beginPath();
-  ctx.roundRect(8, 18, 496, 92, r);
+  ctx.roundRect(8, 18, 496, 92, 22);
   ctx.fill();
   ctx.strokeStyle = badgeColor;
   ctx.lineWidth = 4;
@@ -129,12 +139,12 @@ export function makeNameTag(text: string, sub: string, badgeColor = '#2563EB'): 
   ctx.roundRect(22, 30, 12, 68, 6);
   ctx.fill();
   ctx.fillStyle = '#ffffff';
-  ctx.font = '700 36px Inter, sans-serif';
+  ctx.font = '700 34px Inter, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(text.slice(0, 24), 266, 62);
+  ctx.fillText(text.slice(0, 24), 266, 61);
   ctx.fillStyle = '#e5e7eb';
-  ctx.font = '600 24px Inter, sans-serif';
-  ctx.fillText(sub.slice(0, 32), 266, 95);
+  ctx.font = '600 23px Inter, sans-serif';
+  ctx.fillText(sub.slice(0, 32), 266, 94);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));

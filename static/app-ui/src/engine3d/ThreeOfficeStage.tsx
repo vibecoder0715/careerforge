@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { paletteForDomain } from '@shared/colorPalette';
 import type { Mood, SimulationCartridge } from '../types';
 import { CATALOG, ModelCache, assetUrl, disposeObjectResources, fitObject, type FixtureSpec, type PropSpec, type RoomSpec, type Slot } from './assets';
 import { loadCharacter, makeNameTag, playClip, startGesture, updateCharacter, type CharacterInstance } from './characters';
+import { applyShellColoring, buildArchitecturalRoom, buildWorkstationRug } from './roomBuilder';
 import { drawScreen, type ScreenContent } from './screenTexture';
 
 // Cartridge-driven Three.js stage, adapted from CareerSim scene/OfficeViewport.tsx,
@@ -22,21 +24,23 @@ export interface StageProps {
   onNpcClick: (npcId: string) => void;
   onWorkstation: () => void;
   onScreen: () => void;
+  capture: number;
+  onCapture: (png: string) => void;
   onProximity: (p: { npcId: string | null; workstation: boolean }) => void;
   onStatus: (s: StageStatus) => void;
 }
 
 interface Box { minX: number; maxX: number; minZ: number; maxZ: number }
-const MOOD_COLOR: Record<Mood, number> = { neutral: 0x9ca3af, supportive: 0x22c55e, urgent: 0xef4444, skeptical: 0xf59e0b };
+const MOOD_COLOR: Record<Mood, number> = { neutral: 0x94a3b8, supportive: 0x22c55e, urgent: 0xef4444, skeptical: 0xf59e0b };
 const WORKSTATION_PROPS = new Set(['desk_laptop', 'dual_monitor_desk', 'nurse_workstation_pc', 'pos_register_terminal', 'oscilloscope_prop']);
 const PERSON_R = 0.3;
 
 const LIGHTING: Record<RoomSpec['lighting'], { hemi: [string, string, number]; sun: [string, number]; bg: string; exposure: number; env: number }> = {
-  office: { hemi: ['#fff7e8', '#babbaa', 1.45], sun: ['#fff2db', 2.4], bg: '#dce7e3', exposure: 1.05, env: 0.45 },
-  clinical: { hemi: ['#f2fafc', '#3c494f', 1.1], sun: ['#f4f9ff', 1.2], bg: '#202a2e', exposure: 0.95, env: 0.55 },
-  lab: { hemi: ['#f5fbff', '#56606a', 1.2], sun: ['#ffffff', 1.4], bg: '#d7dde2', exposure: 1.0, env: 0.5 },
-  soc: { hemi: ['#b9d4ff', '#1b2030', 0.7], sun: ['#9fc3ff', 0.7], bg: '#0d1118', exposure: 1.1, env: 0.35 },
-  industrial: { hemi: ['#fff7e0', '#5a5a55', 1.2], sun: ['#fff1d6', 1.8], bg: '#b6b9bd', exposure: 1.0, env: 0.4 },
+  office: { hemi: ['#fff8ec', '#94a3b8', 1.35], sun: ['#fff3de', 2.2], bg: '#dce7e3', exposure: 1.04, env: 0.5 },
+  clinical: { hemi: ['#f4fbff', '#475569', 1.15], sun: ['#f8fcff', 1.35], bg: '#dbe6ee', exposure: 1.0, env: 0.68 },
+  lab: { hemi: ['#f5fbff', '#52606d', 1.25], sun: ['#ffffff', 1.55], bg: '#d7e2ea', exposure: 1.02, env: 0.62 },
+  soc: { hemi: ['#a5c9ff', '#1b2030', 0.85], sun: ['#93c5fd', 0.85], bg: '#0b1120', exposure: 1.08, env: 0.42 },
+  industrial: { hemi: ['#fff7e6', '#52525b', 1.25], sun: ['#fff3d6', 1.85], bg: '#cbd5e1', exposure: 1.02, env: 0.48 },
 };
 
 function detectSoftwareGl(): boolean {
@@ -118,9 +122,30 @@ export function ThreeOfficeStage(props: StageProps) {
 
     const scene = new THREE.Scene();
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
+    let envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
     scene.environment = envRT.texture;
     scene.environmentIntensity = preset.env;
+    if (room.lighting === 'clinical' || room.lighting === 'lab') {
+      new RGBELoader().load(
+        assetUrl('textures/hospital_room_2.hdr'),
+        (hdr) => {
+          if (disposed) {
+            hdr.dispose();
+            return;
+          }
+          const hdrPmrem = new THREE.PMREMGenerator(renderer);
+          hdrPmrem.compileEquirectangularShader();
+          const nextEnv = hdrPmrem.fromEquirectangular(hdr);
+          hdr.dispose();
+          hdrPmrem.dispose();
+          envRT.dispose();
+          envRT = nextEnv;
+          scene.environment = envRT.texture;
+        },
+        undefined,
+        () => {},
+      );
+    }
     pmrem.dispose();
     const camera = new THREE.PerspectiveCamera(55, (container.clientWidth || 800) / (container.clientHeight || 600), 0.05, 160);
     const cache = new ModelCache();
@@ -130,13 +155,13 @@ export function ThreeOfficeStage(props: StageProps) {
     const bounds = shell ? shell.bounds : { minX: -room.procedural!.width / 2 + 0.25, maxX: room.procedural!.width / 2 - 0.25, minZ: -room.procedural!.depth / 2 + 0.25, maxZ: room.procedural!.depth / 2 - 0.25 };
     const tintBg =
       room.lighting === 'soc'
-        ? new THREE.Color('#0d1118').lerp(new THREE.Color(palette.primary), 0.16)
-        : new THREE.Color(shell?.background ?? preset.bg).lerp(new THREE.Color(palette.ambientTint ?? palette.wallTint), 0.72);
+        ? new THREE.Color('#0b1120').lerp(new THREE.Color(palette.primary), 0.14)
+        : new THREE.Color(shell?.background ?? preset.bg).lerp(new THREE.Color(palette.ambientTint ?? palette.wallTint), 0.55);
     scene.background = tintBg;
-    scene.fog = new THREE.Fog(tintBg, shell ? 26 : 18, shell ? 74 : 40);
+    scene.fog = new THREE.Fog(tintBg, shell ? 28 : 20, shell ? 78 : 44);
 
-    // Lighting + domain color accents.
-    const hemiSky = new THREE.Color(preset.hemi[0]).lerp(new THREE.Color(palette.ambientTint ?? palette.wallTint), 0.4);
+    // Lighting + subtle domain architectural wash lights.
+    const hemiSky = new THREE.Color(preset.hemi[0]).lerp(new THREE.Color(palette.ambientTint ?? palette.wallTint), 0.3);
     scene.add(new THREE.HemisphereLight(hemiSky, preset.hemi[1], preset.hemi[2]));
     const sun = new THREE.DirectionalLight(preset.sun[0], preset.sun[1]);
     sun.position.set(-8, 14, -6);
@@ -146,42 +171,21 @@ export function ThreeOfficeStage(props: StageProps) {
     sun.shadow.normalBias = 0.035;
     scene.add(sun);
 
-    const accentL1 = new THREE.PointLight(palette.primary, room.lighting === 'soc' ? 1.6 : 1.0, 14, 1.4);
-    accentL1.position.set(room.spawn[0] ?? 0, 2.7, (room.spawn[1] ?? 0) - 1.2);
+    const accentL1 = new THREE.PointLight(palette.primary, room.lighting === 'soc' ? 1.35 : 0.72, 14, 1.5);
+    accentL1.position.set(room.spawn[0] ?? 0, 2.75, (room.spawn[1] ?? 0) - 1.2);
     scene.add(accentL1);
-    const accentL2 = new THREE.PointLight(palette.secondary, room.lighting === 'soc' ? 1.4 : 0.9, 14, 1.4);
+    const accentL2 = new THREE.PointLight(palette.secondary, room.lighting === 'soc' ? 1.15 : 0.62, 14, 1.5);
     accentL2.position.set((bounds.minX + bounds.maxX) / 2, 2.8, (bounds.minZ + bounds.maxZ) / 2);
     scene.add(accentL2);
 
-    // Room shell: authored GLB building or a procedural PBR room with palette-tinted surfaces & trim.
+    const maxAniso = renderer.capabilities.getMaxAnisotropy();
+
+    // Room shell: authored GLB building or full PBR architectural interior.
     let shellReady: Promise<void> = Promise.resolve();
     if (shell) {
       shellReady = cache.instance(shell.file).then((m) => {
         if (disposed) return;
-        const wallTarget = new THREE.Color(palette.wallTint);
-        const floorTarget = new THREE.Color(palette.floorTint);
-        const cloned = new Map<THREE.Material, THREE.Material>();
-        const hsl = { h: 0, s: 0, l: 0 };
-        m.traverse((obj) => {
-          const mesh = obj as THREE.Mesh;
-          if (!mesh.isMesh) return;
-          const origMats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-          const nextMats = origMats.map((rawMat) => {
-            if (!rawMat || !(rawMat as THREE.MeshStandardMaterial).color || rawMat.transparent) return rawMat;
-            const hit = cloned.get(rawMat);
-            if (hit) return hit;
-            const std = rawMat as THREE.MeshStandardMaterial;
-            std.color.getHSL(hsl);
-            if (hsl.l < 0.52 || hsl.s > 0.25) return rawMat;
-            const copy = std.clone();
-            const isFloor = /floor|ground|carpet|tile/i.test(mesh.name);
-            copy.color.lerp(isFloor ? floorTarget : wallTarget, isFloor ? 0.36 : 0.45);
-            cloned.set(rawMat, copy);
-            return copy;
-          });
-          mesh.material = Array.isArray(mesh.material) ? nextMats : nextMats[0]!;
-        });
-        m.getObjectByName('Ceiling')?.traverse((c) => (c.castShadow = false));
+        applyShellColoring(m, palette);
         scene.add(m);
       }).catch(() => {});
       for (const w of shell.walls) {
@@ -189,76 +193,11 @@ export function ThreeOfficeStage(props: StageProps) {
         colliders.push(alongX ? { minX: Math.min(w.from[0]!, w.to[0]!), maxX: Math.max(w.from[0]!, w.to[0]!), minZ: w.from[1]! - w.thickness, maxZ: w.from[1]! + w.thickness } : { minX: w.from[0]! - w.thickness, maxX: w.from[0]! + w.thickness, minZ: Math.min(w.from[1]!, w.to[1]!), maxZ: Math.max(w.from[1]!, w.to[1]!) });
       }
     } else if (room.procedural) {
-      const p = room.procedural;
-      const tex = new THREE.TextureLoader().load(assetUrl(p.floor));
-      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-      tex.repeat.set(p.floorRepeat[0] ?? 4, p.floorRepeat[1] ?? 4);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-      const floor = new THREE.Mesh(new THREE.PlaneGeometry(p.width, p.depth), new THREE.MeshStandardMaterial({ map: tex, color: palette.floorTint || p.floorTint, roughness: 0.6, metalness: 0.05 }));
-      floor.rotation.x = -Math.PI / 2;
-      floor.receiveShadow = true;
-      scene.add(floor);
-      const wallMat = new THREE.MeshStandardMaterial({ color: palette.wallTint || p.wallColor, roughness: 0.88 });
-      const dadoMat = new THREE.MeshStandardMaterial({ color: palette.primary, roughness: 0.55, metalness: 0.08 });
-      const corniceMat = new THREE.MeshStandardMaterial({ color: palette.secondary, roughness: 0.6, metalness: 0.05 });
-      const walls: Array<[number, number, number, number, number, number]> = [
-        [0, -p.depth / 2, 0, p.width, 0, 0.01],
-        [0, p.depth / 2, Math.PI, p.width, 0, -0.01],
-        [-p.width / 2, 0, Math.PI / 2, p.depth, 0.01, 0],
-        [p.width / 2, 0, -Math.PI / 2, p.depth, -0.01, 0],
-      ];
-      for (const [x, z, ry, len, dx, dz] of walls) {
-        const m = new THREE.Mesh(new THREE.PlaneGeometry(len, p.height), wallMat);
-        m.position.set(x, p.height / 2, z);
-        m.rotation.y = ry;
-        m.receiveShadow = true;
-        scene.add(m);
-        const dado = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.18), dadoMat);
-        dado.position.set(x + dx, 1.15, z + dz);
-        dado.rotation.y = ry;
-        scene.add(dado);
-        const cornice = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.12), corniceMat);
-        cornice.position.set(x + dx, p.height - 0.14, z + dz);
-        cornice.rotation.y = ry;
-        scene.add(cornice);
-      }
-      const ceil = new THREE.Mesh(new THREE.PlaneGeometry(p.width, p.depth), new THREE.MeshStandardMaterial({ color: p.ceilingColor, roughness: 0.95, side: THREE.DoubleSide }));
-      ceil.rotation.x = Math.PI / 2;
-      ceil.position.y = p.height;
-      scene.add(ceil);
-      const panelMat = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: palette.ambientTint ?? p.panelColor, emissiveIntensity: 1.3 });
-      for (let x = -p.width / 2 + 2; x < p.width / 2 - 1; x += 3.2) {
-        for (let z = -p.depth / 2 + 1.8; z < p.depth / 2 - 1; z += 2.8) {
-          const panel = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.56), panelMat);
-          panel.position.set(x, p.height - 0.01, z);
-          panel.rotation.x = Math.PI / 2;
-          scene.add(panel);
-          const pl = new THREE.PointLight('#f4fbff', 0.9, 7, 1.6);
-          pl.position.set(x, p.height - 0.3, z);
-          scene.add(pl);
-        }
-      }
+      buildArchitecturalRoom(scene, room, palette, maxAniso);
     }
 
-    // Dual-tone workstation floor zone mat so every room visibly reflects the cartridge color palette.
-    const matY = shell ? 0.044 : 0.012;
-    const matW = 2.8;
-    const matD = 2.0;
-    const zoneMat = new THREE.Group();
-    zoneMat.position.set(room.spawn[0] ?? 0, matY, (room.spawn[1] ?? 0) - 0.45);
-    const matFill = new THREE.Mesh(new THREE.PlaneGeometry(matW, matD), new THREE.MeshBasicMaterial({ color: palette.secondary, transparent: true, opacity: 0.28, side: THREE.DoubleSide }));
-    matFill.rotation.x = -Math.PI / 2;
-    zoneMat.add(matFill);
-    const borderMat = new THREE.MeshBasicMaterial({ color: palette.primary, side: THREE.DoubleSide });
-    const bar = 0.075;
-    for (const [bx, bz, bw, bd] of [[0, -matD / 2, matW + bar, bar], [0, matD / 2, matW + bar, bar], [-matW / 2, 0, bar, matD], [matW / 2, 0, bar, matD]] as const) {
-      const strip = new THREE.Mesh(new THREE.PlaneGeometry(bw, bd), borderMat);
-      strip.rotation.x = -Math.PI / 2;
-      strip.position.set(bx, 0.002, bz);
-      zoneMat.add(strip);
-    }
-    scene.add(zoneMat);
+    // Woven architectural area rug under the main workstation zone.
+    buildWorkstationRug(scene, room.spawn, palette, !!shell, maxAniso);
 
     const isFree = (x: number, z: number, r = PERSON_R) =>
       x > bounds.minX + r && x < bounds.maxX - r && z > bounds.minZ + r && z < bounds.maxZ - r && !colliders.some((b) => x > b.minX - r && x < b.maxX + r && z > b.minZ - r && z < b.maxZ + r);
@@ -291,7 +230,7 @@ export function ThreeOfficeStage(props: StageProps) {
         root.position.set(f.position[0] ?? 0, f.position[1] ?? 0, f.position[2] ?? 0);
         scene.add(root);
         if (f.collide !== false && (f.position[1] ?? 0) < 0.3) addCollider(root);
-        if (/player-workstation|hi3d-2026-12-05\.glb$/.test(f.file)) {
+        if (/player-workstation|hi3d-2026-12-05\.glb$|architectural-desk\.glb$/.test(f.file)) {
           root.userData.kind = 'workstation';
           interactables.push(root);
         }
@@ -305,19 +244,38 @@ export function ThreeOfficeStage(props: StageProps) {
     const fixtureRoots: THREE.Object3D[] = [];
     const ray = new THREE.Raycaster();
     const down = new THREE.Vector3(0, -1, 0);
+    // Prefer an actual desk/table surface height (0.42..1.14m), avoiding monitor tops above 1.15m.
     const surfaceAt = (x: number, z: number) => {
-      ray.set(new THREE.Vector3(x, 1.6, z), down);
-      const hit = ray.intersectObjects(fixtureRoots, true)[0];
-      return hit && hit.point.y > 0.3 && hit.point.y < 1.3 ? hit.point.y : 0.76;
+      ray.set(new THREE.Vector3(x, 1.45, z), down);
+      const hits = ray.intersectObjects(fixtureRoots, true).filter((h) => h.point.y >= 0.42 && h.point.y <= 1.14);
+      if (!hits.length) return 0.76;
+      const deskHit = hits.find((h) => h.point.y <= 0.96);
+      return (deskHit ?? hits[0]!).point.y;
     };
 
+    // A world-space marker stays attached to the active display through camera changes.
+    const markerCanvas = document.createElement('canvas');
+    markerCanvas.width = 512;
+    markerCanvas.height = 144;
+    const markerTexture = new THREE.CanvasTexture(markerCanvas);
+    markerTexture.colorSpace = THREE.SRGBColorSpace;
+    const marker = new THREE.Sprite(new THREE.SpriteMaterial({ map: markerTexture, depthWrite: false, toneMapped: false }));
+    marker.scale.set(1.12, 0.315, 1);
+    marker.userData.kind = 'screen';
+    marker.visible = false;
+    scene.add(marker);
+    interactables.push(marker);
+    let taskDisplay: THREE.Object3D | undefined;
+    let markerY = 0;
+    let markerText = '';
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const makeScreen = (isLive: boolean) => {
       const canvas = document.createElement('canvas');
       canvas.width = 1024;
       canvas.height = 576;
       const tex = new THREE.CanvasTexture(canvas);
       tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      tex.anisotropy = Math.min(8, maxAniso);
       drawScreen(canvas, isLive ? live.current.screen : { kind: 'idle', label: 'CareerForge', palette: screenPalette });
       tex.needsUpdate = true;
       if (isLive) screenRef.current = { canvas, tex };
@@ -340,11 +298,13 @@ export function ThreeOfficeStage(props: StageProps) {
           if (disposed) return;
           // Wall displays keep their authored origin (screen centre); everything else is fitted and grounded.
           const { root, size } = fitObject(model, spec.fit ?? (spec.placement === 'wall' ? undefined : { scale: 1 }), 0, 1);
-          if (spec.scale) root.scale.setScalar(spec.scale);
+          const layout = cartridge.world.propLayout?.find((p) => p.id === propId);
+          root.scale.multiplyScalar((spec.scale ?? 1) * (layout?.scale ?? 1));
           const [x, yRaw, z] = [slot.position[0] ?? 0, slot.position[1] ?? 0, slot.position[2] ?? 0];
-          const y = spec.placement === 'table' ? surfaceAt(x, z) + 0.004 : spec.placement === 'wall' ? yRaw + (spec.wallOffsetY ?? 0) : 0;
-          root.position.set(x, y, z);
-          root.rotation.y = slot.rotationY ?? 0;
+          const y = spec.placement === 'table' ? surfaceAt(x, z) + 0.002 : spec.placement === 'wall' ? yRaw + (spec.wallOffsetY ?? 0) : 0;
+          if (layout) root.position.set(...layout.position);
+          else root.position.set(x, y, z);
+          root.rotation.y = layout?.rotationY ?? slot.rotationY ?? 0;
           root.userData.propId = propId;
           scene.add(root);
           if (spec.placement === 'floor') addCollider(root, 0.8);
@@ -363,13 +323,18 @@ export function ThreeOfficeStage(props: StageProps) {
               h = size.y * (sc.heightPct ?? 0.5);
               pos.set(0, size.y * (sc.centerYPct ?? 0.7), size.z / 2 + 0.006);
             } else if (sc.laptopLid) {
-              pos.set(0, 0.17, -0.11);
+              pos.set(...((sc.offset ?? [0, 0.17, -0.11]) as [number, number, number]));
             }
             const plane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), makeScreen(isLive));
             plane.position.copy(pos);
             if (sc.laptopLid) plane.rotation.x = -0.22;
             plane.userData.kind = isLive ? 'screen' : 'workstation';
             root.add(plane);
+            if (isLive) {
+              taskDisplay = plane;
+              plane.localToWorld(marker.position.set(0, h / 2, 0.06));
+              markerY = marker.position.y + 0.24;
+            }
             interactables.push(plane);
           }
         } catch {
@@ -408,15 +373,15 @@ export function ThreeOfficeStage(props: StageProps) {
           const tag = makeNameTag(alias ?? npc.aliasName, roleParts.join(' ') || npc.role, badgeColor);
           tag.position.y = inst.height + 0.28;
           inst.root.add(tag);
-          // Start from the current visual state so a remount shows the live mood and does not replay the last gesture.
+          // Sleek, low-profile architectural floor halo & mood indicator ring.
           const visual = live.current.npcVisuals[npc.id];
-          const identityRing = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.32, 40), new THREE.MeshBasicMaterial({ color: badgeColor, transparent: true, opacity: 0.92, side: THREE.DoubleSide }));
+          const identityRing = new THREE.Mesh(new THREE.RingGeometry(0.27, 0.31, 44), new THREE.MeshBasicMaterial({ color: badgeColor, transparent: true, opacity: 0.72, side: THREE.DoubleSide }));
           identityRing.rotation.x = -Math.PI / 2;
-          identityRing.position.y = 0.025;
+          identityRing.position.y = 0.015;
           inst.root.add(identityRing);
-          const ring = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.45, 40), new THREE.MeshBasicMaterial({ color: MOOD_COLOR[visual?.mood ?? npc.initialMood] ?? MOOD_COLOR.neutral, transparent: true, opacity: 0.85, side: THREE.DoubleSide }));
+          const ring = new THREE.Mesh(new THREE.RingGeometry(0.33, 0.37, 44), new THREE.MeshBasicMaterial({ color: MOOD_COLOR[visual?.mood ?? npc.initialMood] ?? MOOD_COLOR.neutral, transparent: true, opacity: 0.65, side: THREE.DoubleSide }));
           ring.rotation.x = -Math.PI / 2;
-          ring.position.y = 0.02;
+          ring.position.y = 0.013;
           inst.root.add(ring);
           scene.add(inst.root);
           colliders.push({ minX: spot.x - 0.25, maxX: spot.x + 0.25, minZ: spot.z - 0.25, maxZ: spot.z + 0.25 });
@@ -463,7 +428,7 @@ export function ThreeOfficeStage(props: StageProps) {
       const r = renderer.domElement.getBoundingClientRect();
       pointer.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
       ray.setFromCamera(pointer, camera);
-      const hit = ray.intersectObjects(interactables, true)[0];
+      const hit = ray.intersectObjects(interactables, true).find((h) => h.object !== marker || marker.visible);
       let o: THREE.Object3D | null = hit?.object ?? null;
       while (o && !o.userData.kind) o = o.parent;
       return o && hit && hit.distance < 6 ? o : null;
@@ -542,12 +507,39 @@ export function ThreeOfficeStage(props: StageProps) {
     let raf = 0;
     camera.position.set(playerPos.x, 1.6, playerPos.z);
 
+    let captured = live.current.capture;
     const tick = () => {
       if (disposed) return;
       raf = requestAnimationFrame(tick);
       const now = performance.now();
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
+      const content = live.current.screen;
+      marker.visible = !!taskDisplay && content.kind === 'task';
+      if (marker.visible && content.kind === 'task') {
+        marker.position.y = markerY + (reduceMotion ? 0 : Math.sin(now * 0.002) * 0.035);
+        const label = (content.done + 1) + '  ·  ' + content.station.toUpperCase();
+        if (label !== markerText) {
+          markerText = label;
+          const ctx = markerCanvas.getContext('2d')!;
+          ctx.clearRect(0, 0, 512, 144);
+          ctx.fillStyle = '#091526';
+          ctx.beginPath();
+          ctx.roundRect(5, 5, 502, 106, 50);
+          ctx.fill();
+          ctx.strokeStyle = palette.accent;
+          ctx.lineWidth = 8;
+          ctx.stroke();
+          ctx.fillStyle = palette.accent;
+          ctx.beginPath();
+          ctx.moveTo(225, 110); ctx.lineTo(287, 110); ctx.lineTo(256, 144); ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.textAlign = 'center';
+          ctx.font = 'bold 54px Inter, sans-serif';
+          ctx.fillText(label, 256, 77, 424);
+          markerTexture.needsUpdate = true;
+        }
+      }
       const locked = live.current.controlsLocked;
       if (locked) keys.clear();
       if (keys.has('KeyQ')) yaw += dt * 1.9;
@@ -634,6 +626,11 @@ export function ThreeOfficeStage(props: StageProps) {
         }
       }
       renderer.render(scene, camera);
+      if (captured !== live.current.capture) {
+        captured = live.current.capture;
+        try { live.current.onCapture(renderer.domElement.toDataURL('image/png')); }
+        catch { live.current.onCapture(''); }
+      }
     };
     tick();
 

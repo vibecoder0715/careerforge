@@ -20,8 +20,8 @@ Corporate office & boardroom with Canva/PPTX presenter, CRM, HRIS, and client/ca
 
 ## How to use this pack
 1. Start from `occ-02-biz-sales-hr.cartridge.json` (returned with this contract). It already passes all 5 verification gates.
-2. Replace the scenario with the Workflow IR from `extract-jira-context-brief`: keep its typed aliases (`[PERSON_1]`, `[CLIENT_A]`, `[AMOUNT_1]`) exactly.
+2. Enhance the starter tasks, files, mail and colleagues using the Workflow IR from `extract-jira-context-brief`: keep its typed aliases (`[PERSON_1]`, `[CLIENT_A]`, `[AMOUNT_1]`) exactly.
 3. Keep `world.roomGlbId`, anchors and props inside `list-realistic-glb-catalog`. Keep secrets as `secretRef` names.
 4. Keep task weights and competency weights summing to 100, with one root task and one `debrief_pass` task.
 5. Grading mode: `STRICT`. Safety, policy and accuracy rules are enforced strictly.
-6. Finish with `finalize-and-verify`.
+6. Use `finalize-and-verify` with domainPack and patchJson. Deliver the requested Forge, localhost or web player.

@@ -41,7 +41,7 @@ export function verifyTaskDag(cartridge: unknown): VerifierError[] {
   };
 
   if (!tasks.length) {
-    errors.push(err('tasks', 'NO_TASKS', 'Add 2-12 Gherkin tasks.'));
+    errors.push(err('tasks', 'NO_TASKS', 'Add 2-36 Gherkin tasks.'));
     return errors;
   }
 
@@ -101,6 +101,8 @@ export function verifyTaskDag(cartridge: unknown): VerifierError[] {
       // Reachability of the expected value: the Mini-Jira board only has its four columns.
       const op = String(t?.completionPredicate?.operator ?? '');
       const expected = t?.completionPredicate?.expectedValue;
+      if (/^inob:.+\.turns$/.test(key) && (ev !== 'inob:dialogue_turn' || op !== 'gte' || !Number.isInteger(expected) || Number(expected) < 1))
+        errors.push(err('tasks[' + i + ']', 'INVALID_DIALOGUE_GOAL', 'Use inob:dialogue_turn and gte with a positive integer turn count.'));
       const ticket = /^mini_jira:(.+)\.status$/.exec(key);
       const before = errors.length;
       if (ticket && (op === 'equals' || op === 'transitioned_to')) {

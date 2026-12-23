@@ -101,7 +101,7 @@ export function ScorecardModal({ scorecard: sc, cartridge, defaultIssueKey, onCl
           </section>
           <section>
             <h4 className="section-title" style={{ marginTop: 0 }}>
-              Layer 2 · Competencies <span className="text-tertiary">({sc.layer2Source === 'llm' ? `AI evaluator${sc.model ? ` · ${sc.model}` : ''}` : 'deterministic fallback'})</span>
+              Layer 2 · Competencies <span className="text-tertiary">({sc.layer2Source === 'llm' ? `AI evaluator${sc.model ? ` · ${sc.model}` : ''}` : 'no activity recorded'})</span>
             </h4>
             <div className="stack" style={{ gap: 10 }}>
               {sc.competencies.map((c) => (

@@ -165,8 +165,8 @@ export class SimStore {
     const msg: MailMessage = { id: `sent_${now().toString(36)}`, from: 'You', to: input.to, subject: input.subject, body: input.body.slice(0, 4000), unread: false, folder: 'sent', inReplyTo: input.inReplyTo, ts: now() };
     this.set({ mail: [msg, ...this.state.mail] });
     const count = Number(this.state.stateMap['mail:sent_count'] ?? 0) + 1;
-    this.emit('mail:sent', 'mail:sent_count', count, { to: input.to, chars: input.body.length });
-    if (input.inReplyTo && this.cartridge.osProfile.seedEmails.some((e) => e.id === input.inReplyTo)) this.emit('mail:replied', `mail:replied:${input.inReplyTo}`, true, { body: input.body.slice(0, 500) });
+    this.emit('mail:sent', 'mail:sent_count', count, { to: input.to, chars: input.body.length, body: input.body.slice(0, 1500), subject: input.subject.slice(0, 200) });
+    if (input.inReplyTo && this.cartridge.osProfile.seedEmails.some((e) => e.id === input.inReplyTo)) this.emit('mail:replied', `mail:replied:${input.inReplyTo}`, true, { body: input.body.slice(0, 1500) });
   }
 
   // ── Mini-Jira ──────────────────────────────────────────────────────────────────────────────
@@ -191,23 +191,26 @@ export class SimStore {
     this.set({ presenter: { ...this.state.presenter, ...patch } });
   }
   completePitch(input: { transcript: string; durationSec: number; slidesCovered: number }) {
+    if (this.state.presenter.completed || input.transcript.trim().split(/\s+/).length < 3) return;
     this.set({ presenter: { ...this.state.presenter, completed: true, transcript: input.transcript } });
     this.emit('presenter:pitch_completed', 'presenter:completed', true, { transcript: input.transcript.slice(0, 4000), durationSec: input.durationSec, slidesCovered: input.slidesCovered });
   }
 
   // ── INOB colleagues ────────────────────────────────────────────────────────────────────────
   recordDialogue(npcId: string, userText: string, reply: string, mood: Mood, source?: string) {
+    if (!userText.trim() || !reply.trim() || !this.cartridge.inobCharacters.some(n => n.id === npcId)) return;
+    const countKey = 'inob:' + npcId + '.turns';
     const prevMood = this.state.npcMoods[npcId];
     const turns: DialogueTurn[] = [
       { speaker: 'trainee', npcId, text: userText, ts: now() },
       { speaker: 'npc', npcId, text: reply, ts: now(), source },
     ];
-    this.set({ dialogue: [...this.state.dialogue, ...turns].slice(-60), npcMoods: { ...this.state.npcMoods, [npcId]: mood } });
+    this.set({ stateMap: { ...this.state.stateMap, [countKey]: Number(this.state.stateMap[countKey] ?? 0) + 1 }, dialogue: [...this.state.dialogue, ...turns], npcMoods: { ...this.state.npcMoods, [npcId]: mood } });
     this.emit('inob:dialogue_turn', `inob:${npcId}.mood`, mood, { npcId });
     if (prevMood !== mood) this.emit(`inob:mood_shift:${npcId}`, `inob:${npcId}.mood`, mood, { npcId, from: prevMood, to: mood });
   }
   npcSpeaks(npcId: string, text: string, source = 'trigger') {
-    this.set({ dialogue: [...this.state.dialogue, { speaker: 'npc' as const, npcId, text, ts: now(), source }].slice(-60) });
+    this.set({ dialogue: [...this.state.dialogue, { speaker: 'npc' as const, npcId, text, ts: now(), source }] });
   }
   shiftMood(npcId: string, mood: Mood) {
     if (this.state.npcMoods[npcId] === mood) return;
